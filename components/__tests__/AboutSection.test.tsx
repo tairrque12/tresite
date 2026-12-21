@@ -3,62 +3,39 @@ import { render, screen } from "@testing-library/react";
 import { AboutSection } from "../AboutSection";
 
 describe("AboutSection", () => {
-  it('section renders with id="about"', () => {
+  it("renders the founder spotlight section", () => {
     render(<AboutSection />);
-    expect(document.getElementById("about")).toBeInTheDocument();
+    expect(document.getElementById("founder")).toBeInTheDocument();
+    expect(screen.getByText(/founder · clifford story, iii/i)).toBeInTheDocument();
   });
 
-  it('renders "CLIFFORD" as main display text', () => {
-    render(<AboutSection />);
-    expect(screen.getByText("CLIFFORD")).toBeInTheDocument();
-  });
-
-  it('renders "FOUNDER" heading', () => {
+  it('renders primary photo with alt containing Clifford Story, III', () => {
     render(<AboutSection />);
     expect(
-      screen.getByRole("heading", { name: /founder/i })
+      screen.getByRole("img", { name: /clifford story, iii on the field/i })
     ).toBeInTheDocument();
   });
 
-  it('renders bio text containing "wisdom, faith, and boldness"', () => {
+  it("renders the pull quote with attribution", () => {
     render(<AboutSection />);
-    expect(screen.getByText(/wisdom, faith, and boldness/i)).toBeInTheDocument();
+    const quote = screen.getByTestId("quote");
+    expect(quote).toHaveTextContent(/i take pride in being someone/i);
+    expect(screen.getByText(/clifford story, iii, founder/i)).toBeInTheDocument();
   });
 
-  it('renders primary photo with alt="Clifford Story, III on the field"', () => {
+  it("renders credentials in the bio", () => {
     render(<AboutSection />);
-    expect(
-      screen.getByRole("img", { name: "Clifford Story, III on the field" })
-    ).toBeInTheDocument();
-  });
-
-  it('renders credential: "Tuskegee University"', () => {
-    render(<AboutSection />);
-    expect(screen.getByText(/Tuskegee University/)).toBeInTheDocument();
-  });
-
-  it('renders credential: "Project Engineer"', () => {
-    render(<AboutSection />);
-    expect(screen.getByText(/Project Engineer/)).toBeInTheDocument();
+    expect(screen.getByText(/tuskegee university/i)).toBeInTheDocument();
+    expect(screen.getByText(/project engineer/i)).toBeInTheDocument();
   });
 
   it('renders exactly 4 stat elements (data-testid="stat-card")', () => {
     render(<AboutSection />);
     const statCards = screen.getAllByTestId("stat-card");
     expect(statCards).toHaveLength(4);
-  });
-
-  it('renders "Book a Consultation" link with href="/book"', () => {
-    render(<AboutSection />);
-    const bookLink = screen.getByRole("link", { name: /book a consultation/i });
-    expect(bookLink).toBeInTheDocument();
-    expect(bookLink).toHaveAttribute("href", "/book");
-  });
-
-  it('renders blockquote with attribution "Clifford Story, III"', () => {
-    render(<AboutSection />);
-    const quote = screen.getByTestId("quote");
-    expect(quote).toBeInTheDocument();
-    expect(screen.getByText(/Clifford Story, III/)).toBeInTheDocument();
+    expect(screen.getByText("4x")).toBeInTheDocument();
+    expect(screen.getByText("D1")).toBeInTheDocument();
+    expect(screen.getByText("QB + WR")).toBeInTheDocument();
+    expect(screen.getByText("Life")).toBeInTheDocument();
   });
 });

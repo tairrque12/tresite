@@ -1,266 +1,165 @@
 "use client";
 
-import Link from "next/link";
 import Image from "next/image";
-import { motion, useScroll, useTransform, AnimatePresence } from "framer-motion";
-import { useEffect, useState, useRef } from "react";
+import Link from "next/link";
+import { useCallback, useId, useRef, useState, type KeyboardEvent } from "react";
 
-type AudienceType = "parent" | "athlete" | "sponsor" | null;
+type Persona = "parent" | "athlete" | "sponsor";
 
-const audienceContent = {
-  default: {
-    headline: "SIGNAL CALLER SUMMIT 2026 COMPLETE",
-    subtext: "Be the first to know about the next summit",
-    ctaText: "JOIN WAITLIST →",
-    ctaLink: "/#waitlist",
+const PERSONAS: {
+  id: Persona;
+  label: string;
+  title: string;
+  body: string;
+}[] = [
+  {
+    id: "parent",
+    label: "Parent",
+    title: "Give your athlete the edge",
+    body: "D1-level coaching, character development, and mentorship from Clifford Story III — Tuskegee University athlete and 4x Lanett HS record holder. More than drills: faith, discipline, and life skills.",
   },
-  parent: {
-    headline: "GIVE YOUR ATHLETE THE EDGE",
-    subtext:
-      "D1-level coaching, character development, and mentorship from Clifford Story III — Tuskegee University athlete and 4x Lanett HS record holder. More than drills: faith, discipline, and life skills.",
-    ctaText: "JOIN WAITLIST →",
-    ctaLink: "/#waitlist",
+  {
+    id: "athlete",
+    label: "Athlete",
+    title: "Train like you mean it",
+    body: "Footwork, throwing mechanics, route running — coached by someone who's been where you want to go. Walk away sharper, stronger, and ready for the next level.",
   },
-  athlete: {
-    headline: "TRAIN LIKE YOU MEAN IT",
-    subtext:
-      "Footwork, throwing mechanics, route running — coached by someone who's been where you want to go. Walk away sharper, stronger, and ready for the next level.",
-    ctaText: "JOIN WAITLIST →",
-    ctaLink: "/#waitlist",
+  {
+    id: "sponsor",
+    label: "Sponsor",
+    title: "Invest in the next generation",
+    body: "Partner with a camp that's shaping young athletes across the Southeast. Get visibility with families who value excellence, faith, and community.",
   },
-  sponsor: {
-    headline: "INVEST IN THE NEXT GENERATION",
-    subtext:
-      "Partner with a camp that's shaping young athletes across the Southeast. Get visibility with families who value excellence, faith, and community.",
-    ctaText: "VIEW SPONSORSHIP OPTIONS →",
-    ctaLink: "/sponsors",
-  },
-};
-
-const audienceOptions: { value: AudienceType; label: string }[] = [
-  { value: "parent", label: "I'M A PARENT" },
-  { value: "athlete", label: "I'M AN ATHLETE" },
-  { value: "sponsor", label: "I'M A SPONSOR" },
 ];
 
-function useAudienceSelection() {
-  const [audience, setAudience] = useState<AudienceType>(null);
+export function HeroSection() {
+  const [active, setActive] = useState<Persona>("parent");
+  const labelId = useId();
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  useEffect(() => {
-    const stored = sessionStorage.getItem("audienceSelection") as AudienceType;
-    if (stored && ["parent", "athlete", "sponsor"].includes(stored)) {
-      setAudience(stored);
-    }
+  const activePersona = PERSONAS.find((p) => p.id === active) ?? PERSONAS[0];
+
+  const focusTab = useCallback((index: number) => {
+    const next = PERSONAS[index];
+    if (!next) return;
+    setActive(next.id);
+    tabRefs.current[index]?.focus();
   }, []);
 
-  const selectAudience = (value: AudienceType) => {
-    setAudience(value);
-    if (value) {
-      sessionStorage.setItem("audienceSelection", value);
-    } else {
-      sessionStorage.removeItem("audienceSelection");
+  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      event.preventDefault();
+      focusTab((index + 1) % PERSONAS.length);
+      return;
+    }
+    if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      event.preventDefault();
+      focusTab((index - 1 + PERSONAS.length) % PERSONAS.length);
+      return;
+    }
+    if (event.key === "Home") {
+      event.preventDefault();
+      focusTab(0);
+      return;
+    }
+    if (event.key === "End") {
+      event.preventDefault();
+      focusTab(PERSONAS.length - 1);
     }
   };
 
-  return { audience, selectAudience };
-}
-
-function AudienceSelector({
-  selected,
-  onSelect,
-}: {
-  selected: AudienceType;
-  onSelect: (value: AudienceType) => void;
-}) {
   return (
-    <div className="flex flex-wrap gap-2 mb-4">
-      {audienceOptions.map((option) => (
-        <motion.button
-          key={option.value}
-          onClick={() => onSelect(selected === option.value ? null : option.value)}
-          className={`font-display text-xs tracking-wider px-3 py-1.5 border transition-colors ${
-            selected === option.value
-              ? "bg-[#1e6b3a] border-[#1e6b3a] text-white"
-              : "border-white/30 text-white/70 hover:border-white/50 hover:text-white"
-          }`}
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          transition={{ type: "spring", stiffness: 400, damping: 17 }}
-        >
-          {option.label}
-        </motion.button>
-      ))}
-    </div>
-  );
-}
+    <section className="home-hero" aria-labelledby="home-hero-heading">
+      <div className="ss-wrap home-hero-grid">
+        <div className="home-hero-left">
+          <div className="home-hero-copy">
+            <p className="ss-eyebrow">Next Summit · Waitlist open</p>
+            <h1
+              id="home-hero-heading"
+              className="ss-display"
+              aria-label="Story's Signal Caller Summit"
+            >
+              <span>Story&apos;s</span>
+              <span>Signal Caller</span>
+              <span className="em">Summit</span>
+            </h1>
+            <p className="home-hero-sub">
+              A one-day intensive camp for quarterbacks and wide receivers in
+              Lanett, AL. Elite football training, leadership, and character —
+              built from the inside out.
+            </p>
+          </div>
 
-const fadeSlide = {
-  initial: { opacity: 1, y: 0 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 1, y: 0 },
-};
+          <div className="home-hero-convert">
+            <div className="home-persona">
+              <p className="home-persona-label" id={labelId}>
+                Tell us who you are
+              </p>
+              <div
+                className="home-tabs"
+                role="tablist"
+                aria-labelledby={labelId}
+              >
+                {PERSONAS.map((persona, index) => {
+                  const selected = persona.id === active;
+                  return (
+                    <button
+                      key={persona.id}
+                      ref={(el) => {
+                        tabRefs.current[index] = el;
+                      }}
+                      type="button"
+                      role="tab"
+                      id={`tab-${persona.id}`}
+                      aria-selected={selected}
+                      aria-controls={`panel-${persona.id}`}
+                      tabIndex={selected ? 0 : -1}
+                      onClick={() => setActive(persona.id)}
+                      onKeyDown={(event) => onTabKeyDown(event, index)}
+                    >
+                      {persona.label}
+                    </button>
+                  );
+                })}
+              </div>
 
-function NextSummitCTA({
-  audience,
-  onSelectAudience,
-}: {
-  audience: AudienceType;
-  onSelectAudience: (value: AudienceType) => void;
-}) {
-  const content = audience ? audienceContent[audience] : audienceContent.default;
+              <div
+                className="home-persona-panel"
+                id={`panel-${activePersona.id}`}
+                role="tabpanel"
+                aria-labelledby={`tab-${activePersona.id}`}
+              >
+                <h2>{activePersona.title}</h2>
+                <p>{activePersona.body}</p>
+              </div>
+            </div>
 
-  return (
-    <div id="waitlist" data-testid="next-summit-cta" className="flex flex-col gap-4">
-      <AudienceSelector selected={audience} onSelect={onSelectAudience} />
-
-      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={audience || "default"}
-            className="flex flex-col"
-            variants={fadeSlide}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <span className="font-display text-xl sm:text-2xl text-white tracking-wide">
-              {content.headline}
-            </span>
-            <span className="font-body text-sm text-gray-400 mt-1 max-w-md">
-              {content.subtext}
-            </span>
-          </motion.div>
-        </AnimatePresence>
-
-        <motion.div
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.97 }}
-          transition={{ type: "spring", stiffness: 400, damping: 17 }}
-          className="shrink-0"
-        >
-          <Link
-            href={content.ctaLink}
-            className="border border-white/30 text-white font-display tracking-wider px-5 py-2.5 hover:bg-white/10 transition-colors text-sm whitespace-nowrap inline-block"
-          >
-            {content.ctaText}
-          </Link>
-        </motion.div>
-      </div>
-    </div>
-  );
-}
-
-function InfoStrip({ audience }: { audience: AudienceType }) {
-  const content = audience ? audienceContent[audience] : audienceContent.default;
-
-  const stripText =
-    audience === "sponsor"
-      ? "PARTNER WITH US TO SHAPE THE NEXT GENERATION"
-      : "BE FIRST TO KNOW ABOUT THE NEXT SUMMIT";
-
-  return (
-    <div
-      data-testid="info-strip"
-      className="bg-[#1e6b3a]/90 backdrop-blur-sm"
-    >
-      <div className="px-8 md:px-16 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <AnimatePresence mode="wait">
-          <motion.span
-            key={audience || "default"}
-            className="font-display text-white tracking-widest text-sm"
-            variants={fadeSlide}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {stripText}
-          </motion.span>
-        </AnimatePresence>
-        <motion.div
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.97 }}
-          transition={{ type: "spring", stiffness: 400, damping: 17 }}
-        >
-          <Link
-            href={content.ctaLink}
-            className="bg-white text-black font-display tracking-wider px-6 py-3 hover:bg-gray-200 transition-colors text-center inline-block"
-          >
-            {content.ctaText}
-          </Link>
-        </motion.div>
-      </div>
-    </div>
-  );
-}
-
-export function HeroSection() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const { audience, selectAudience } = useAudienceSelection();
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start start", "end start"],
-  });
-  const y = useTransform(scrollYProgress, [0, 1], ["0%", "20%"]);
-  const scale = useTransform(scrollYProgress, [0, 1], [1, 1.1]);
-
-  return (
-    <section ref={sectionRef} className="relative min-h-screen bg-obsidian overflow-hidden">
-      <motion.div className="absolute inset-0" style={{ y, scale }}>
-        <Image
-          src="/images/group-pic.jpeg"
-          alt="Group photo background"
-          fill
-          priority
-          quality={75}
-          sizes="100vw"
-          className="object-cover object-[center_top] md:object-center"
-        />
-      </motion.div>
-      <div className="absolute inset-0 z-0 bg-gradient-to-r from-black/85 via-black/60 to-black/30" />
-      <div className="absolute inset-0 grain pointer-events-none" />
-
-      <div className="relative z-10 min-h-screen flex flex-col pl-8 md:pl-16 pr-4 pt-20">
-        <div className="flex-1 flex flex-col justify-center">
-          <span
-            className="block font-display leading-none tracking-tight text-white"
-            style={{ fontSize: "clamp(48px, 12vw, 160px)" }}
-          >
-            STORY&apos;S
-          </span>
-          <span
-            className="block font-display leading-none tracking-tight text-emerald"
-            style={{ fontSize: "clamp(48px, 12vw, 160px)" }}
-          >
-            SIGNAL
-          </span>
-          <span
-            className="block font-display leading-none tracking-tight text-white"
-            style={{ fontSize: "clamp(48px, 12vw, 160px)" }}
-          >
-            CALLER
-          </span>
-          <span
-            className="block font-display leading-none tracking-tight text-stroke"
-            style={{ fontSize: "clamp(48px, 12vw, 160px)" }}
-          >
-            SUMMIT
-          </span>
-        </div>
-
-        <div className="pb-20 md:pb-24">
-          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 md:gap-6">
-            <NextSummitCTA audience={audience} onSelectAudience={selectAudience} />
-            <span className="font-display text-xs tracking-widest text-gray-500">
-              PARTNERED WITH SWEET FEET ACADEMY
-            </span>
+            <div className="home-hero-actions">
+              <Link className="ss-btn ss-btn-primary" href="/#waitlist">
+                Join Next Summit Waitlist
+              </Link>
+            </div>
+            <p className="home-partner-line">
+              Partnered with <b>Sweet Feet Academy</b>
+            </p>
           </div>
         </div>
-      </div>
 
-      <div className="absolute bottom-0 left-0 right-0 z-20">
-        <InfoStrip audience={audience} />
+        <figure className="home-hero-photo ss-photo-frame">
+          <Image
+            src="/images/web-group-pic.jpg"
+            alt="Story's Signal Caller Summit athletes, coaches, and families gathered on the field"
+            width={1200}
+            height={800}
+            priority
+            quality={80}
+            sizes="(max-width: 900px) 100vw, 50vw"
+            className="ss-photo-img"
+          />
+          <figcaption className="ss-photo-tag">
+            Signal Caller Summit · Lanett, AL
+          </figcaption>
+        </figure>
       </div>
     </section>
   );

@@ -1,93 +1,68 @@
-"use client";
-
-import Link from "next/link";
-import { motion } from "framer-motion";
-
-const tracks = [
+const pillars = [
   {
-    title: "QB TRAINING",
+    number: "01",
+    title: "QB Training",
     description:
       "Footwork, throwing mechanics, pocket presence, and reading defenses with coaches who've played at the highest levels.",
-    number: "01",
   },
   {
-    title: "WR TRAINING",
+    number: "02",
+    title: "WR Training",
     description:
       "Route running, catching technique, release moves, and building chemistry with quarterbacks.",
-    number: "02",
   },
   {
-    title: "LEADERSHIP",
+    number: "03",
+    title: "Leadership",
     description:
       "Decision-making, communication, team motivation, and what it means to lead on and off the field.",
-    number: "03",
   },
   {
-    title: "CHARACTER",
+    number: "04",
+    title: "Character",
     description:
       "Faith, discipline, accountability, and building the mental foundation that separates good from great.",
-    number: "04",
   },
 ];
 
 export function WhatIsSection() {
   return (
-    <section id="what-is" className="bg-obsidian py-24 md:py-32">
-      <div className="px-8 md:px-16 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-16 mb-20">
+    <section
+      className="ss-section ss-section-obs"
+      id="about"
+      aria-labelledby="pillars-heading"
+    >
+      <div className="ss-wrap">
+        <div className="home-sec-head">
           <div>
-            <span className="font-display text-[#2d8a4e] tracking-widest text-sm">
-              WHAT IS
-            </span>
-            <h2
-              className="font-display text-white leading-none"
-              style={{ fontSize: "clamp(48px, 8vw, 96px)" }}
-            >
-              SIGNAL CALLER SUMMIT
+            <p className="ss-eyebrow">What is Signal Caller Summit</p>
+            <h2 id="pillars-heading" className="ss-display">
+              More than
+              <br />
+              just drills
             </h2>
           </div>
-
-          <div className="flex flex-col justify-end">
-            <p className="font-body text-gray-300 text-lg leading-relaxed mb-8">
-              A one-day intensive camp designed for quarterbacks and wide
-              receivers who want more than just drills. We combine elite-level
-              football training with leadership development and character
-              building — because the best players are built from the inside
-              out.
-            </p>
-            <motion.div
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-              transition={{ type: "spring", stiffness: 400, damping: 17 }}
-              className="w-fit"
-            >
-              <Link
-                href="/#waitlist"
-                className="inline-block bg-[#1e6b3a] hover:bg-[#2d8a4e] text-white font-display tracking-wider px-8 py-4 transition-colors"
-              >
-                JOIN WAITLIST →
-              </Link>
-            </motion.div>
-          </div>
+          <p>
+            A one-day intensive camp designed for quarterbacks and wide
+            receivers who want more than just drills. We combine elite-level
+            football training with leadership development and character building
+            — because the best players are built from the inside out.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-px bg-[#1e6b3a]/30">
-          {tracks.map((track) => (
-            <div
-              key={track.title}
+        <div className="home-pillars">
+          {pillars.map((pillar) => (
+            <article
+              key={pillar.number}
+              className="home-pillar"
               data-testid="track-card"
-              className="bg-black p-8 h-full flex flex-col"
             >
-              <span className="font-display text-[#1e6b3a] text-6xl leading-none mb-4">
-                {track.number}
-              </span>
-              <h3 className="font-display text-white text-2xl tracking-wider mb-4">
-                {track.title}
-              </h3>
-              <p className="font-body text-gray-400 text-sm leading-relaxed">
-                {track.description}
-              </p>
-            </div>
+              <div className="num">{pillar.number}</div>
+              <div>
+                <h3>{pillar.title}</h3>
+                <p>{pillar.description}</p>
+              </div>
+            </article>
           ))}
         </div>
       </div>

@@ -43,6 +43,22 @@ describe("Navbar", () => {
     expect(waitlistLinks[0]).toHaveAttribute("href", "/#waitlist");
   });
 
+  it("keeps the header Join Waitlist CTA desktop-only (drawer covers mobile)", () => {
+    const { container } = render(<Navbar />);
+    const desktopCta = container.querySelector(".nav-cta-desktop");
+    expect(desktopCta).toBeInTheDocument();
+    expect(desktopCta).toHaveClass("hidden", "md:inline-flex");
+    expect(container.querySelector(".nav-cta-mobile")).not.toBeInTheDocument();
+  });
+
+  it("keeps the brand lockup and hamburger from shrinking on mobile", () => {
+    const { container } = render(<Navbar />);
+    expect(container.querySelector(".brand-text")).toHaveClass("whitespace-nowrap");
+    expect(screen.getByRole("button", { name: "Open menu" })).toHaveClass(
+      "shrink-0"
+    );
+  });
+
   it('hamburger menu icon renders (aria-label="Open menu") with aria-expanded', () => {
     render(<Navbar />);
     const hamburger = screen.getByRole("button", { name: "Open menu" });
