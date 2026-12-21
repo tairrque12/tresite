@@ -79,7 +79,7 @@ export default function PrivacyPage() {
         <p className="mt-14 text-[15px] leading-relaxed text-gray-500">
           <Link
             href="/"
-            className="font-display text-[12px] tracking-[0.2em] text-gray-400 transition-colors hover:text-white"
+            className="inline-flex min-h-11 items-center font-display text-[12px] tracking-[0.2em] text-gray-400 transition-colors hover:text-white"
           >
             ← Back to home
           </Link>
