@@ -1,34 +1,44 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import GalleryPage from "../../app/gallery/page";
-import { AboutSection } from "../AboutSection";
 
-describe("GalleryPage", () => {
-  it('renders "FROM THE FIELD" heading', () => {
+vi.mock("next/image", () => ({
+  default: ({
+    alt,
+    ...props
+  }: React.ImgHTMLAttributes<HTMLImageElement> & { priority?: boolean }) => {
+    const { priority, ...rest } = props;
+    void priority;
+    // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+    return <img alt={alt} {...rest} />;
+  },
+}));
+
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    children,
+    ...props
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+describe("GalleryPage (legacy suite path)", () => {
+  it("renders 2026 photo albums heading and three album cards", () => {
     render(<GalleryPage />);
-    expect(screen.getByText("FROM THE FIELD")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /2026 photo albums/i })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("album-01")).toBeInTheDocument();
+    expect(screen.getByTestId("album-02")).toBeInTheDocument();
+    expect(screen.getByTestId("album-03")).toBeInTheDocument();
   });
 
-  it('renders "SIGNAL CALLER SUMMIT 2025" subheading', () => {
+  it("renders ten real field photos", () => {
     render(<GalleryPage />);
-    expect(screen.getByText("SIGNAL CALLER SUMMIT 2025")).toBeInTheDocument();
-  });
-
-  it("renders 10 images in gallery", () => {
-    render(<GalleryPage />);
-    expect(screen.getByAltText("Signal Caller Summit group photo")).toBeInTheDocument();
-    expect(screen.getByAltText("Clifford Story, III coaching on the field")).toBeInTheDocument();
-    expect(screen.getByAltText("Clifford Story, III training with an athlete")).toBeInTheDocument();
-    expect(screen.getByAltText("Clifford Story, III with camp participants")).toBeInTheDocument();
-    expect(screen.getByAltText("Clifford Story, III with family")).toBeInTheDocument();
-    const campPhotos = screen.getAllByAltText("Signal Caller Summit camp photo");
-    expect(campPhotos.length).toBe(5);
-  });
-});
-
-describe("AboutSection", () => {
-  it('renders img with alt "Clifford Story, III on the field"', () => {
-    render(<AboutSection />);
-    expect(screen.getByAltText("Clifford Story, III on the field")).toBeInTheDocument();
+    expect(screen.getAllByTestId("gallery-photo")).toHaveLength(10);
   });
 });
