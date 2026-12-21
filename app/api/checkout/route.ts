@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import { withApiMetrics } from "@/lib/posthog-metrics";
 
 const tierAmounts: Record<string, number> = {
   platinum: 25000,
@@ -17,7 +18,7 @@ const tierNames: Record<string, string> = {
   friend: "Friend of the Summit",
 };
 
-export async function GET(request: Request) {
+async function getHandler(request: Request) {
   const { searchParams } = new URL(request.url);
   const tier = searchParams.get("tier");
 
@@ -72,3 +73,5 @@ export async function GET(request: Request) {
     );
   }
 }
+
+export const GET = withApiMetrics("/api/checkout", getHandler);

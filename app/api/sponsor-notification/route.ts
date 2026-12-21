@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
+import { withApiMetrics } from "@/lib/posthog-metrics";
 import { supabaseAdmin } from "@/lib/supabase";
 
 const resend = process.env.RESEND_API_KEY
@@ -34,7 +35,7 @@ const tierAmounts: Record<string, number> = {
   friend: 25,
 };
 
-export async function POST(request: Request) {
+async function postHandler(request: Request) {
   try {
     const data: SponsorData = await request.json();
 
@@ -171,3 +172,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Notification failed" }, { status: 500 });
   }
 }
+
+export const POST = withApiMetrics("/api/sponsor-notification", postHandler);

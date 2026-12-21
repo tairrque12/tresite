@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
+import { withApiMetrics } from "@/lib/posthog-metrics";
 
 const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
@@ -11,7 +12,7 @@ interface InquiryData {
   message: string;
 }
 
-export async function POST(request: Request) {
+async function postHandler(request: Request) {
   try {
     const data: InquiryData = await request.json();
     const { name, email, message } = data;
@@ -64,3 +65,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Inquiry failed" }, { status: 500 });
   }
 }
+
+export const POST = withApiMetrics("/api/sponsor-inquiry", postHandler);

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import { withApiMetrics } from "@/lib/posthog-metrics";
 
 const tierAmounts: Record<string, number> = {
   platinum: 25000,
@@ -17,7 +18,7 @@ const tierNames: Record<string, string> = {
   friend: "Friend of the Summit",
 };
 
-export async function POST(request: Request) {
+async function postHandler(request: Request) {
   console.log("Stripe key exists:", !!process.env.STRIPE_SECRET_KEY);
   console.log("Key prefix:", process.env.STRIPE_SECRET_KEY?.substring(0, 8));
 
@@ -72,3 +73,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withApiMetrics("/api/sponsor-payment-intent", postHandler);
