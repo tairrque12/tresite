@@ -336,6 +336,87 @@ describe("posthog helpers", () => {
     });
   });
 
+  it("before_send drops $heatmap_data keys for Stripe success URLs (payment_intent leak)", async () => {
+    const { filterPostHogBeforeSend } = await import("@/lib/posthog");
+
+    window.history.replaceState({}, "", "/");
+    const dirtyKey =
+      "https://www.storyssummit.net/sponsors/success?payment_intent=pi_123&payment_intent_client_secret=pi_123_secret_xyz";
+    const cleaned = filterPostHogBeforeSend({
+      event: "$$heatmap",
+      properties: {
+        $heatmap_data: {
+          [dirtyKey]: [{ x: 10, y: 20, type: "click" }],
+        },
+        distinct_id: "x",
+      },
+    });
+
+    expect(cleaned).toBeNull();
+
+    const mixed = filterPostHogBeforeSend({
+      event: "$autocapture",
+      properties: {
+        $heatmap_data: {
+          [dirtyKey]: [{ x: 10, y: 20, type: "click" }],
+          "https://www.storyssummit.net/gallery": [{ x: 1, y: 2, type: "move" }],
+        },
+        $current_url:
+          "https://www.storyssummit.net/gallery?utm=1#section",
+        distinct_id: "x",
+      },
+    });
+
+    expect(mixed).not.toBeNull();
+    const serialized = JSON.stringify(mixed);
+    expect(serialized).not.toContain("payment_intent");
+    expect(serialized).not.toContain("payment_intent_client_secret");
+    expect(serialized).not.toContain("pi_123");
+    expect(serialized).not.toContain("pi_123_secret_xyz");
+    expect(mixed?.properties?.$heatmap_data).toEqual({
+      "https://www.storyssummit.net/gallery": [
+        { x: 1, y: 2, type: "move" },
+      ],
+    });
+  });
+
+  it("before_send sanitizes $heatmap_data URL keys (query/hash stripped)", async () => {
+    const { filterPostHogBeforeSend, stripUrlQueryAndHash } = await import(
+      "@/lib/posthog"
+    );
+
+    window.history.replaceState({}, "", "/");
+    const dirtyKey = "https://www.storyssummit.net/?waitlist=true#hero";
+    expect(stripUrlQueryAndHash(dirtyKey)).toBe(
+      "https://www.storyssummit.net/"
+    );
+
+    const cleaned = filterPostHogBeforeSend({
+      event: "$$heatmap",
+      properties: {
+        $heatmap_data: {
+          [dirtyKey]: [{ x: 5, y: 8, type: "click" }],
+          "https://www.storyssummit.net/?tier=gold": [
+            { x: 9, y: 1, type: "move" },
+          ],
+        },
+        distinct_id: "x",
+      },
+    });
+
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.properties?.$heatmap_data).toEqual({
+      "https://www.storyssummit.net/": [
+        { x: 5, y: 8, type: "click" },
+        { x: 9, y: 1, type: "move" },
+      ],
+    });
+    const serialized = JSON.stringify(cleaned);
+    expect(serialized).not.toContain("waitlist");
+    expect(serialized).not.toContain("tier=gold");
+    expect(serialized).not.toContain("#hero");
+  });
+
   it("captures sanitized SPA $pageview on allowed routes and opts out on /admin and /api", async () => {
     process.env.NEXT_PUBLIC_POSTHOG_KEY = TEST_KEY;
     const stub = installPostHogStub();

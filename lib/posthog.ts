@@ -113,7 +113,8 @@ export function isPostHogSessionRecordingAllowedPath(
   return (SESSION_RECORDING_ALLOWED as readonly string[]).includes(path);
 }
 
-export function sanitizeAnalyticsUrl(url: string): string {
+/** Strip query strings and hash fragments from analytics URLs. */
+export function stripUrlQueryAndHash(url: string): string {
   try {
     const base =
       typeof window !== "undefined"
@@ -130,6 +131,81 @@ export function sanitizeAnalyticsUrl(url: string): string {
   } catch {
     return url.split("?")[0]?.split("#")[0] || url;
   }
+}
+
+/** Alias of stripUrlQueryAndHash (existing call sites/tests). */
+export function sanitizeAnalyticsUrl(url: string): string {
+  return stripUrlQueryAndHash(url);
+}
+
+/**
+ * Heatmap URL keys must not retain excluded or youth/payment route URLs
+ * (even with query strings), and surviving keys must have query/hash stripped.
+ */
+function isPostHogHeatmapBlockedPath(
+  pathname: string | null | undefined
+): boolean {
+  return (
+    isPostHogExcludedPath(pathname) || isPostHogNoReplayPath(pathname)
+  );
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value)
+  );
+}
+
+function mergeHeatmapEntries(
+  existing: unknown,
+  incoming: unknown
+): unknown {
+  if (Array.isArray(existing) && Array.isArray(incoming)) {
+    return [...existing, ...incoming];
+  }
+  if (existing === undefined) return incoming;
+  if (incoming === undefined) return existing;
+  if (Array.isArray(existing)) return [...existing, incoming];
+  if (Array.isArray(incoming)) return [existing, ...incoming];
+  return [existing, incoming];
+}
+
+/**
+ * Rebuild `$heatmap_data` so URL object keys never leak Stripe/youth query
+ * params or excluded/sensitive pathnames.
+ * Returns null when every entry was dropped.
+ */
+export function sanitizeHeatmapData(
+  heatmapData: Record<string, unknown>
+): Record<string, unknown> | null {
+  const rebuilt: Record<string, unknown> = {};
+
+  for (const [rawUrl, entry] of Object.entries(heatmapData)) {
+    const path = pathnameFromUrl(rawUrl);
+    if (isPostHogHeatmapBlockedPath(path)) {
+      continue;
+    }
+
+    const sanitizedKey = stripUrlQueryAndHash(rawUrl);
+    const sanitizedPath = pathnameFromUrl(sanitizedKey);
+    if (isPostHogHeatmapBlockedPath(sanitizedPath)) {
+      continue;
+    }
+
+    rebuilt[sanitizedKey] = mergeHeatmapEntries(rebuilt[sanitizedKey], entry);
+  }
+
+  return Object.keys(rebuilt).length > 0 ? rebuilt : null;
+}
+
+function isHeatmapOnlyEvent(eventName: string | undefined): boolean {
+  return (
+    eventName === "$heatmap" ||
+    eventName === "$$heatmap" ||
+    eventName === "$heatmap_data"
+  );
 }
 
 function pathnameFromUrl(url: unknown): string | undefined {
@@ -163,7 +239,7 @@ function sanitizeUrlProperties(
   for (const key of URL_PROPERTY_KEYS) {
     const value = cleaned[key];
     if (typeof value === "string") {
-      cleaned[key] = sanitizeAnalyticsUrl(value);
+      cleaned[key] = stripUrlQueryAndHash(value);
     }
   }
 
@@ -176,11 +252,43 @@ function sanitizeUrlProperties(
       key.toLowerCase().includes("url") &&
       (value.includes("?") || value.includes("#") || /^https?:\/\//i.test(value))
     ) {
-      cleaned[key] = sanitizeAnalyticsUrl(value);
+      cleaned[key] = stripUrlQueryAndHash(value);
     }
   }
 
   return cleaned;
+}
+
+function applyHeatmapDataSanitization(
+  eventName: string | undefined,
+  properties: Record<string, unknown>
+): Record<string, unknown> | null {
+  if (!Object.prototype.hasOwnProperty.call(properties, "$heatmap_data")) {
+    return properties;
+  }
+
+  const raw = properties.$heatmap_data;
+  const next = { ...properties };
+
+  if (!isPlainObject(raw)) {
+    delete next.$heatmap_data;
+    if (isHeatmapOnlyEvent(eventName)) {
+      return null;
+    }
+    return next;
+  }
+
+  const sanitized = sanitizeHeatmapData(raw);
+  if (!sanitized) {
+    delete next.$heatmap_data;
+    if (isHeatmapOnlyEvent(eventName)) {
+      return null;
+    }
+    return next;
+  }
+
+  next.$heatmap_data = sanitized;
+  return next;
 }
 
 export function filterPostHogBeforeSend(
@@ -207,9 +315,16 @@ export function filterPostHogBeforeSend(
     return event;
   }
 
+  const withoutPii = stripPiiProperties(event.properties);
+  const withUrls = sanitizeUrlProperties(withoutPii);
+  const withHeatmaps = applyHeatmapDataSanitization(event.event, withUrls);
+  if (!withHeatmaps) {
+    return null;
+  }
+
   return {
     ...event,
-    properties: sanitizeUrlProperties(stripPiiProperties(event.properties)),
+    properties: withHeatmaps,
   };
 }
 
@@ -404,7 +519,7 @@ export function handlePostHogPathChange(
   applyPostHogRoutePolicy(posthog, pathname);
 
   if (typeof posthog.capture === "function" && pathname) {
-    const sanitizedUrl = sanitizeAnalyticsUrl(
+    const sanitizedUrl = stripUrlQueryAndHash(
       `${window.location.origin}${normalizePathname(pathname) || "/"}`
     );
     posthog.capture("$pageview", {
