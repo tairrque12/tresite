@@ -5,7 +5,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import Link from "next/link";
-import { Navbar } from "@/components/Navbar";
 import { Check, Loader2 } from "lucide-react";
 
 const bookingSchema = z.object({
@@ -30,7 +29,11 @@ const bookingSchema = z.object({
     .min(1, "Session goals are required")
     .min(20, "Session goals must be at least 20 characters"),
   howHeard: z.string().optional(),
-  smsConsent: z.literal(true, { message: "You must agree to receive SMS updates" }),
+  smsConsent: z
+    .boolean()
+    .refine((value) => value === true, {
+      message: "You must agree to receive SMS updates",
+    }),
 });
 
 type BookingFormData = z.infer<typeof bookingSchema>;
@@ -94,6 +97,7 @@ export default function BookPage() {
     resolver: zodResolver(bookingSchema),
     defaultValues: {
       positions: [],
+      smsConsent: false,
     },
   });
 
@@ -133,9 +137,8 @@ export default function BookPage() {
 
   if (isSuccess && submittedData) {
     return (
-      <div className="min-h-screen bg-black">
-        <Navbar />
-        <div className="pt-14 px-6 py-24 max-w-2xl mx-auto text-center">
+      <div className="min-h-screen bg-obsidian">
+        <div className="px-6 py-24 max-w-2xl mx-auto text-center">
           <div className="w-20 h-20 bg-[#1e6b3a] flex items-center justify-center mx-auto mb-8">
             <Check className="w-10 h-10 text-white" />
           </div>
@@ -186,11 +189,9 @@ export default function BookPage() {
   }
 
   return (
-    <div className="min-h-screen bg-black">
-      <Navbar />
-
+    <div className="min-h-screen bg-obsidian">
       {/* Hero Section */}
-      <section className="relative pt-14 py-20 px-8 md:px-16 border-b border-[#1e6b3a]/30">
+      <section className="relative py-20 px-8 md:px-16 border-b border-[#1e6b3a]/30">
         <div className="max-w-6xl">
           <span className="font-display text-[#2d8a4e] tracking-widest text-xs mb-3 block">
             YEAR-ROUND TRAINING

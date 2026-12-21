@@ -3,7 +3,6 @@
 import { useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Navbar } from "@/components/Navbar";
 import { ArrowLeft, CreditCard, Banknote, Loader2, Phone } from "lucide-react";
 import { loadStripe } from "@stripe/stripe-js";
 import {
@@ -476,9 +475,8 @@ function CheckoutContent() {
 
 export default function SponsorCheckoutPage() {
   return (
-    <div className="min-h-screen bg-black">
-      <Navbar />
-      <div className="pt-14">
+    <div className="min-h-screen bg-obsidian">
+      <div>
         <Suspense
           fallback={
             <div className="max-w-2xl mx-auto px-6 py-12">

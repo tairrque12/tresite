@@ -1,19 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Navbar } from "@/components/Navbar";
 
 export const metadata: Metadata = {
-  title: "Privacy | Story's Signal Caller Summit",
+  title: "Privacy",
   description:
     "How Story's Signal Caller Summit uses aggregate analytics on public pages, and how youth and payment data stay protected.",
 };
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-black text-white">
-      <Navbar />
-      <main className="mx-auto max-w-3xl px-4 pb-20 pt-24 md:px-8 md:pb-28 md:pt-28">
-        <p className="mb-3 font-display text-[12px] tracking-[0.22em] text-[#2d8a4e]">
+    <div className="min-h-screen bg-obsidian text-bone">
+      <main className="mx-auto max-w-3xl px-4 pb-20 pt-12 md:px-8 md:pb-28 md:pt-16">
+        <p className="mb-3 font-display text-[12px] tracking-[0.22em] text-emerald">
           PRIVACY
         </p>
         <h1 className="font-display text-4xl tracking-wide text-white md:text-5xl">

@@ -45,11 +45,11 @@ describe("WhatIsSection", () => {
     expect(screen.getByText(/one-day intensive/i)).toBeInTheDocument();
   });
 
-  it('renders "Register Now" CTA with href="/register"', () => {
+  it('renders "Join Waitlist" CTA with href="/#waitlist"', () => {
     render(<WhatIsSection />);
-    const registerLink = screen.getByRole("link", { name: /register now/i });
-    expect(registerLink).toBeInTheDocument();
-    expect(registerLink).toHaveAttribute("href", "/register");
+    const waitlistLink = screen.getByRole("link", { name: /join waitlist/i });
+    expect(waitlistLink).toBeInTheDocument();
+    expect(waitlistLink).toHaveAttribute("href", "/#waitlist");
   });
 
   it("renders description text for each track", () => {

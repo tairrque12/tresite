@@ -3,7 +3,6 @@
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Navbar } from "@/components/Navbar";
 import { Check, XCircle, Loader2, ArrowLeft } from "lucide-react";
 import confetti from "canvas-confetti";
 
@@ -205,8 +204,7 @@ function SuccessContent() {
 
 export default function SuccessPage() {
   return (
-    <div className="min-h-screen bg-black">
-      <Navbar />
+    <div className="min-h-screen bg-obsidian">
       <Suspense
         fallback={
           <div className="max-w-lg mx-auto px-6 py-24 text-center">

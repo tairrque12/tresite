@@ -1,88 +1,89 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Navbar } from "../Navbar";
 
+const mockPathname = vi.fn(() => "/");
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => mockPathname(),
+}));
+
 describe("Navbar", () => {
-  it('renders logo with alt "Story\'s Signal Caller Summit"', () => {
+  beforeEach(() => {
+    mockPathname.mockReturnValue("/");
+  });
+
+  it('renders logo with alt containing Signal Caller Summit', () => {
     render(<Navbar />);
     expect(
-      screen.getByRole("img", { name: "Story's Signal Caller Summit" })
+      screen.getByRole("img", { name: /signal caller summit/i })
     ).toBeInTheDocument();
   });
 
-  it("renders admin link", () => {
+  it("does not render ADMIN link or lock/admin portal entry", () => {
     render(<Navbar />);
-    expect(screen.getByTitle("Admin Portal")).toBeInTheDocument();
+    expect(screen.queryByText(/admin/i)).not.toBeInTheDocument();
+    expect(screen.queryByTitle(/admin/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /admin/i })).not.toBeInTheDocument();
   });
 
-  it("renders nav links: About, Sponsors, Gallery", () => {
+  it("renders nav links: About, Gallery, Sponsors, Book", () => {
     render(<Navbar />);
-    expect(screen.getByRole("link", { name: /about/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /sponsors/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /gallery/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^about$/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^gallery$/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^sponsors$/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^book$/i })).toBeInTheDocument();
   });
 
-  it("admin link points to /admin", () => {
+  it("renders Join Waitlist CTA pointing to /#waitlist", () => {
     render(<Navbar />);
-    const adminLink = screen.getByTitle("Admin Portal");
-    expect(adminLink).toHaveAttribute("href", "/admin");
+    const waitlistLinks = screen.getAllByRole("link", { name: /join waitlist/i });
+    expect(waitlistLinks.length).toBeGreaterThan(0);
+    expect(waitlistLinks[0]).toHaveAttribute("href", "/#waitlist");
   });
 
-  it('hamburger menu icon renders on mobile (check aria-label="Open menu")', () => {
+  it('hamburger menu icon renders (aria-label="Open menu") with aria-expanded', () => {
     render(<Navbar />);
-    expect(screen.getByRole("button", { name: "Open menu" })).toBeInTheDocument();
+    const hamburger = screen.getByRole("button", { name: "Open menu" });
+    expect(hamburger).toBeInTheDocument();
+    expect(hamburger).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("mobile menu opens when hamburger is clicked — About, Sponsors, Gallery, Book Clifford all visible", async () => {
+  it("mobile menu opens with About, Gallery, Sponsors, Book and no ADMIN", async () => {
     const user = userEvent.setup();
     render(<Navbar />);
 
     const hamburger = screen.getByRole("button", { name: "Open menu" });
     await user.click(hamburger);
 
-    const mobileMenu = screen.getByTestId("mobile-menu");
-    expect(mobileMenu).toBeInTheDocument();
-
+    expect(hamburger).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("mobile-menu")).toBeInTheDocument();
     expect(screen.getByTestId("mobile-about")).toBeInTheDocument();
-    expect(screen.getByTestId("mobile-sponsors")).toBeInTheDocument();
     expect(screen.getByTestId("mobile-gallery")).toBeInTheDocument();
+    expect(screen.getByTestId("mobile-sponsors")).toBeInTheDocument();
     expect(screen.getByTestId("mobile-book")).toBeInTheDocument();
+    expect(screen.queryByText(/admin/i)).not.toBeInTheDocument();
   });
 
-  it("mobile menu closes when X button is clicked", async () => {
-    const user = userEvent.setup();
+  it("sets aria-current on the active sponsors route", () => {
+    mockPathname.mockReturnValue("/sponsors");
     render(<Navbar />);
-
-    const hamburger = screen.getByRole("button", { name: "Open menu" });
-    await user.click(hamburger);
-
-    const closeButton = screen.getByRole("button", { name: "Close menu" });
-    await user.click(closeButton);
-
-    expect(screen.queryByTestId("mobile-menu")).not.toBeInTheDocument();
+    const sponsorsLinks = screen.getAllByRole("link", { name: /^sponsors$/i });
+    expect(
+      sponsorsLinks.some((link) => link.getAttribute("aria-current") === "page")
+    ).toBe(true);
   });
 
-  it('"Book Clifford" appears in the open mobile menu', async () => {
-    const user = userEvent.setup();
-    render(<Navbar />);
-
-    const hamburger = screen.getByRole("button", { name: "Open menu" });
-    await user.click(hamburger);
-
-    expect(screen.getByTestId("mobile-book")).toBeInTheDocument();
+  it("site header uses sticky chrome class", () => {
+    const { container } = render(<Navbar />);
+    expect(container.querySelector(".site-header")).toBeInTheDocument();
   });
 
-  it('navbar has fixed positioning (check className includes "fixed")', () => {
-    render(<Navbar />);
-    const nav = screen.getByRole("navigation", { name: "Main navigation" });
-    expect(nav.className).toContain("fixed");
-  });
-
-  it('logo/brand name acts as a home link (href="/")', () => {
+  it('logo/brand acts as a home link (href="/")', () => {
     render(<Navbar />);
     const brandLink = screen.getByRole("link", {
-      name: /story's signal caller summit/i,
+      name: /story's signal caller summit home/i,
     });
     expect(brandLink).toHaveAttribute("href", "/");
   });

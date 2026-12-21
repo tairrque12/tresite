@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import BookPage from "../page";
 
 vi.mock("next/navigation", () => ({
@@ -7,6 +8,37 @@ vi.mock("next/navigation", () => ({
 }));
 
 global.fetch = vi.fn();
+
+async function fillRequiredBookingFields() {
+  const user = userEvent.setup();
+  fireEvent.change(screen.getByLabelText(/first name/i), { target: { value: "John" } });
+  fireEvent.change(screen.getByLabelText(/last name/i), { target: { value: "Doe" } });
+  fireEvent.change(screen.getByLabelText(/email address/i), {
+    target: { value: "john@example.com" },
+  });
+  fireEvent.change(screen.getByLabelText(/phone number/i), {
+    target: { value: "555-123-4567" },
+  });
+  fireEvent.change(screen.getByLabelText(/type of booking/i), {
+    target: { value: "individual" },
+  });
+  fireEvent.change(screen.getByLabelText(/age range/i), { target: { value: "14-16" } });
+  fireEvent.change(screen.getByLabelText(/skill level/i), {
+    target: { value: "intermediate" },
+  });
+  fireEvent.change(screen.getByLabelText(/preferred session format/i), {
+    target: { value: "in-person" },
+  });
+  fireEvent.change(screen.getByLabelText(/preferred date/i), {
+    target: { value: "2027-08-01" },
+  });
+  fireEvent.change(screen.getByLabelText(/session goals/i), {
+    target: {
+      value: "I want to improve my throwing mechanics and footwork significantly.",
+    },
+  });
+  await user.click(screen.getByTestId("sms-consent-book"));
+}
 
 describe("BookPage", () => {
   beforeEach(() => {
@@ -125,29 +157,15 @@ describe("BookPage", () => {
   });
 
   it('success state renders "REQUEST SENT!" after mock successful submission', async () => {
+    const user = userEvent.setup();
     (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: true,
       json: () => Promise.resolve({ success: true }),
     });
 
     render(<BookPage />);
-
-    // Fill out required fields
-    fireEvent.change(screen.getByLabelText(/first name/i), { target: { value: "John" } });
-    fireEvent.change(screen.getByLabelText(/last name/i), { target: { value: "Doe" } });
-    fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: "john@example.com" } });
-    fireEvent.change(screen.getByLabelText(/phone number/i), { target: { value: "555-123-4567" } });
-    fireEvent.change(screen.getByLabelText(/type of booking/i), { target: { value: "individual" } });
-    fireEvent.change(screen.getByLabelText(/age range/i), { target: { value: "14-16" } });
-    fireEvent.change(screen.getByLabelText(/skill level/i), { target: { value: "intermediate" } });
-    fireEvent.change(screen.getByLabelText(/preferred session format/i), { target: { value: "in-person" } });
-    fireEvent.change(screen.getByLabelText(/preferred date/i), { target: { value: "2026-08-01" } });
-    fireEvent.change(screen.getByLabelText(/session goals/i), {
-      target: { value: "I want to improve my throwing mechanics and footwork significantly." }
-    });
-    fireEvent.click(screen.getByTestId("sms-consent-book"));
-
-    fireEvent.click(screen.getByTestId("submit-book"));
+    await fillRequiredBookingFields();
+    await user.click(screen.getByTestId("submit-book"));
 
     await waitFor(() => {
       expect(screen.getByText("REQUEST SENT!")).toBeInTheDocument();
@@ -155,28 +173,15 @@ describe("BookPage", () => {
   });
 
   it("success state shows booking summary", async () => {
+    const user = userEvent.setup();
     (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: true,
       json: () => Promise.resolve({ success: true }),
     });
 
     render(<BookPage />);
-
-    fireEvent.change(screen.getByLabelText(/first name/i), { target: { value: "John" } });
-    fireEvent.change(screen.getByLabelText(/last name/i), { target: { value: "Doe" } });
-    fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: "john@example.com" } });
-    fireEvent.change(screen.getByLabelText(/phone number/i), { target: { value: "555-123-4567" } });
-    fireEvent.change(screen.getByLabelText(/type of booking/i), { target: { value: "individual" } });
-    fireEvent.change(screen.getByLabelText(/age range/i), { target: { value: "14-16" } });
-    fireEvent.change(screen.getByLabelText(/skill level/i), { target: { value: "intermediate" } });
-    fireEvent.change(screen.getByLabelText(/preferred session format/i), { target: { value: "in-person" } });
-    fireEvent.change(screen.getByLabelText(/preferred date/i), { target: { value: "2026-08-01" } });
-    fireEvent.change(screen.getByLabelText(/session goals/i), {
-      target: { value: "I want to improve my throwing mechanics and footwork significantly." }
-    });
-    fireEvent.click(screen.getByTestId("sms-consent-book"));
-
-    fireEvent.click(screen.getByTestId("submit-book"));
+    await fillRequiredBookingFields();
+    await user.click(screen.getByTestId("submit-book"));
 
     await waitFor(() => {
       expect(screen.getByText(/john doe/i)).toBeInTheDocument();

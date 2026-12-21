@@ -12,21 +12,21 @@ const audienceContent = {
     headline: "SIGNAL CALLER SUMMIT 2026 COMPLETE",
     subtext: "Be the first to know about the next summit",
     ctaText: "JOIN WAITLIST →",
-    ctaLink: "/register?waitlist=true",
+    ctaLink: "/#waitlist",
   },
   parent: {
     headline: "GIVE YOUR ATHLETE THE EDGE",
     subtext:
       "D1-level coaching, character development, and mentorship from Clifford Story III — Tuskegee University athlete and 4x Lanett HS record holder. More than drills: faith, discipline, and life skills.",
     ctaText: "JOIN WAITLIST →",
-    ctaLink: "/register?waitlist=true",
+    ctaLink: "/#waitlist",
   },
   athlete: {
     headline: "TRAIN LIKE YOU MEAN IT",
     subtext:
       "Footwork, throwing mechanics, route running — coached by someone who's been where you want to go. Walk away sharper, stronger, and ready for the next level.",
     ctaText: "JOIN WAITLIST →",
-    ctaLink: "/register?waitlist=true",
+    ctaLink: "/#waitlist",
   },
   sponsor: {
     headline: "INVEST IN THE NEXT GENERATION",
@@ -42,55 +42,6 @@ const audienceOptions: { value: AudienceType; label: string }[] = [
   { value: "athlete", label: "I'M AN ATHLETE" },
   { value: "sponsor", label: "I'M A SPONSOR" },
 ];
-
-function useClipReveal() {
-  const [isVisible, setIsVisible] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsVisible(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.1 }
-    );
-
-    if (ref.current) {
-      observer.observe(ref.current);
-    }
-
-    return () => observer.disconnect();
-  }, []);
-
-  return { ref, isVisible };
-}
-
-interface AnimatedTextProps {
-  children: React.ReactNode;
-  delay: number;
-  className?: string;
-}
-
-function AnimatedText({ children, delay, className = "" }: AnimatedTextProps) {
-  const { ref, isVisible } = useClipReveal();
-
-  return (
-    <div
-      ref={ref}
-      className={`transition-all duration-[800ms] ${className}`}
-      style={{
-        clipPath: isVisible ? "inset(0 0% 0 0)" : "inset(0 100% 0 0)",
-        transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
-        transitionDelay: `${delay}ms`,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
 
 function useAudienceSelection() {
   const [audience, setAudience] = useState<AudienceType>(null);
@@ -144,9 +95,9 @@ function AudienceSelector({
 }
 
 const fadeSlide = {
-  initial: { opacity: 0, y: 10 },
+  initial: { opacity: 1, y: 0 },
   animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -10 },
+  exit: { opacity: 1, y: 0 },
 };
 
 function NextSummitCTA({
@@ -159,7 +110,7 @@ function NextSummitCTA({
   const content = audience ? audienceContent[audience] : audienceContent.default;
 
   return (
-    <div data-testid="next-summit-cta" className="flex flex-col gap-4">
+    <div id="waitlist" data-testid="next-summit-cta" className="flex flex-col gap-4">
       <AudienceSelector selected={audience} onSelect={onSelectAudience} />
 
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
@@ -255,7 +206,7 @@ export function HeroSection() {
   const scale = useTransform(scrollYProgress, [0, 1], [1, 1.1]);
 
   return (
-    <section ref={sectionRef} className="relative min-h-screen bg-black overflow-hidden">
+    <section ref={sectionRef} className="relative min-h-screen bg-obsidian overflow-hidden">
       <motion.div className="absolute inset-0" style={{ y, scale }}>
         <Image
           src="/images/group-pic.jpeg"
@@ -271,43 +222,33 @@ export function HeroSection() {
       <div className="absolute inset-0 grain pointer-events-none" />
 
       <div className="relative z-10 min-h-screen flex flex-col pl-8 md:pl-16 pr-4 pt-20">
-        {/* Headline section - centered vertically with flex-grow */}
         <div className="flex-1 flex flex-col justify-center">
-          <AnimatedText delay={0}>
-            <span
-              className="block font-display leading-none tracking-tight text-white"
-              style={{ fontSize: "clamp(48px, 12vw, 160px)" }}
-            >
-              STORY&apos;S
-            </span>
-          </AnimatedText>
-          <AnimatedText delay={100}>
-            <span
-              className="block font-display leading-none tracking-tight text-[#1e6b3a]"
-              style={{ fontSize: "clamp(48px, 12vw, 160px)" }}
-            >
-              SIGNAL
-            </span>
-          </AnimatedText>
-          <AnimatedText delay={200}>
-            <span
-              className="block font-display leading-none tracking-tight text-white"
-              style={{ fontSize: "clamp(48px, 12vw, 160px)" }}
-            >
-              CALLER
-            </span>
-          </AnimatedText>
-          <AnimatedText delay={300}>
-            <span
-              className="block font-display leading-none tracking-tight text-stroke"
-              style={{ fontSize: "clamp(48px, 12vw, 160px)" }}
-            >
-              SUMMIT
-            </span>
-          </AnimatedText>
+          <span
+            className="block font-display leading-none tracking-tight text-white"
+            style={{ fontSize: "clamp(48px, 12vw, 160px)" }}
+          >
+            STORY&apos;S
+          </span>
+          <span
+            className="block font-display leading-none tracking-tight text-emerald"
+            style={{ fontSize: "clamp(48px, 12vw, 160px)" }}
+          >
+            SIGNAL
+          </span>
+          <span
+            className="block font-display leading-none tracking-tight text-white"
+            style={{ fontSize: "clamp(48px, 12vw, 160px)" }}
+          >
+            CALLER
+          </span>
+          <span
+            className="block font-display leading-none tracking-tight text-stroke"
+            style={{ fontSize: "clamp(48px, 12vw, 160px)" }}
+          >
+            SUMMIT
+          </span>
         </div>
 
-        {/* CTA section - fixed at bottom with space for InfoStrip */}
         <div className="pb-20 md:pb-24">
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 md:gap-6">
             <NextSummitCTA audience={audience} onSelectAudience={selectAudience} />
