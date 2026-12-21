@@ -181,7 +181,7 @@ export function WaitlistSection() {
                   name="phone"
                   type="tel"
                   autoComplete="tel"
-                  placeholder="For SMS updates about the next camp"
+                  placeholder="For SMS updates"
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
                   disabled={status === "submitting"}
