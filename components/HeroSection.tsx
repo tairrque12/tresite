@@ -82,7 +82,11 @@ export function HeroSection() {
         <div className="home-hero-left">
           <div className="home-hero-copy">
             <p className="ss-eyebrow">Next Summit · Waitlist open</p>
-            <h1 id="home-hero-heading" className="ss-display">
+            <h1
+              id="home-hero-heading"
+              className="ss-display"
+              aria-label="Story's Signal Caller Summit"
+            >
               <span>Story&apos;s</span>
               <span>Signal Caller</span>
               <span className="em">Summit</span>
