@@ -145,6 +145,7 @@ describe("posthog helpers", () => {
     expect(queuedInit[1]).toMatchObject({
       api_host: "https://us.i.posthog.com",
       capture_pageview: false,
+      capture_pageleave: true,
       autocapture: true,
       capture_heatmaps: true,
       capture_exceptions: true,
@@ -153,6 +154,7 @@ describe("posthog helpers", () => {
         maskTextSelector: "*",
       },
     });
+    expect(queuedInit[1].capture_pageleave).toBe(true);
     expect(queuedInit[1].capture_exceptions).toBe(true);
     expect(typeof queuedInit[1].before_send).toBe("function");
     expect(typeof queuedInit[1].loaded).toBe("function");
@@ -795,5 +797,100 @@ describe("posthog helpers", () => {
     expect(
       document.querySelectorAll("script[data-storysummit-posthog]")
     ).toHaveLength(0);
+  });
+
+  it("before_send drops $pageleave on excluded routes and scrubs URLs/PII on public routes", async () => {
+    const { filterPostHogBeforeSend } = await import("@/lib/posthog");
+
+    window.history.replaceState({}, "", "/admin/dashboard");
+    expect(
+      filterPostHogBeforeSend({
+        event: "$pageleave",
+        properties: {
+          $pathname: "/gallery",
+          $current_url: "https://storyssummit.net/gallery",
+        },
+      })
+    ).toBeNull();
+
+    window.history.replaceState({}, "", "/gallery");
+    expect(
+      filterPostHogBeforeSend({
+        event: "$pageleave",
+        properties: {
+          $pathname: "/api/checkout",
+          distinct_id: "x",
+        },
+      })
+    ).toBeNull();
+
+    expect(
+      filterPostHogBeforeSend({
+        event: "$pageleave",
+        properties: {
+          $current_url: "https://storyssummit.net/owner/settings",
+          distinct_id: "x",
+        },
+      })
+    ).toBeNull();
+
+    expect(
+      filterPostHogBeforeSend({
+        event: "$pageleave",
+        properties: {
+          $pathname: "/auth/callback",
+          distinct_id: "x",
+        },
+      })
+    ).toBeNull();
+
+    const cleaned = filterPostHogBeforeSend({
+      event: "$pageleave",
+      properties: {
+        email: "parent@example.com",
+        phone: "555-0100",
+        name: "Alex",
+        dob: "2012-05-01",
+        $current_url:
+          "https://storyssummit.net/gallery?utm=1&payment_intent=pi_leave",
+        $referrer: "https://storyssummit.net/register?waitlist=true#form",
+        $session_entry_url:
+          "https://storyssummit.net/?payment_intent_client_secret=sec",
+        $session_entry_referrer:
+          "https://storyssummit.net/sponsors?tier=gold#pay",
+        $pathname: "/gallery",
+        $heatmap_data: {
+          "https://storyssummit.net/gallery?utm=leave": [
+            { x: 1, y: 2, type: "click" },
+          ],
+          "https://storyssummit.net/sponsors/success?payment_intent=pi_heat": [
+            { x: 3, y: 4, type: "move" },
+          ],
+        },
+        distinct_id: "x",
+      },
+    });
+
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.event).toBe("$pageleave");
+    expect(cleaned?.properties).toEqual({
+      $current_url: "https://storyssummit.net/gallery",
+      $referrer: "https://storyssummit.net/register",
+      $session_entry_url: "https://storyssummit.net/",
+      $session_entry_referrer: "https://storyssummit.net/sponsors",
+      $pathname: "/gallery",
+      $heatmap_data: {
+        "https://storyssummit.net/gallery": [{ x: 1, y: 2, type: "click" }],
+      },
+      distinct_id: "x",
+    });
+
+    const serialized = JSON.stringify(cleaned);
+    expect(serialized).not.toContain("parent@example.com");
+    expect(serialized).not.toContain("555-0100");
+    expect(serialized).not.toContain("payment_intent");
+    expect(serialized).not.toContain("pi_leave");
+    expect(serialized).not.toContain("pi_heat");
+    expect(serialized).not.toContain("waitlist");
   });
 });
