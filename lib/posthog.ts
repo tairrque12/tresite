@@ -1,0 +1,530 @@
+export const DEFAULT_POSTHOG_HOST = "https://us.i.posthog.com";
+export const POSTHOG_APP_PROPERTY = "storysummit" as const;
+
+const PII_PROPERTY_KEYS = [
+  "email",
+  "phone",
+  "name",
+  "dob",
+  "address",
+  "message",
+  "notes",
+] as const;
+
+const URL_PROPERTY_KEYS = ["$current_url", "$referrer"] as const;
+
+const EXCLUDED_ROOTS = ["/admin", "/api"] as const;
+
+const NO_REPLAY_ROOTS = [
+  "/register",
+  "/book",
+  "/sponsors/checkout",
+  "/sponsors/success",
+] as const;
+
+const SESSION_RECORDING_ALLOWED = [
+  "/",
+  "/gallery",
+  "/sponsors",
+  "/privacy",
+] as const;
+
+export type PostHogCaptureEvent = {
+  event?: string;
+  properties?: Record<string, unknown> | null;
+};
+
+type PostHogClient = {
+  init: (key: string, config: Record<string, unknown>) => void;
+  capture: (event: string, properties?: Record<string, unknown>) => void;
+  register: (properties: Record<string, unknown>) => void;
+  stopSessionRecording: () => void;
+  startSessionRecording: () => void;
+  opt_out_capturing: () => void;
+  opt_in_capturing: () => void;
+  has_opted_out_capturing: () => boolean;
+  __SV?: number;
+};
+
+declare global {
+  interface Window {
+    posthog?: PostHogClient & Array<unknown>;
+    __storysummitPostHogInitialized?: boolean;
+  }
+}
+
+function normalizePathname(
+  pathname: string | null | undefined
+): string | undefined {
+  if (!pathname) return undefined;
+  const withoutQuery = pathname.split("?")[0] ?? "";
+  const withoutHash = withoutQuery.split("#")[0] ?? "";
+  if (!withoutHash) return undefined;
+  if (withoutHash.length > 1 && withoutHash.endsWith("/")) {
+    return withoutHash.slice(0, -1);
+  }
+  return withoutHash;
+}
+
+function matchesRoot(
+  pathname: string | null | undefined,
+  roots: readonly string[]
+): boolean {
+  const path = normalizePathname(pathname);
+  if (!path) return false;
+  return roots.some((root) => path === root || path.startsWith(`${root}/`));
+}
+
+/**
+ * Direct process.env.NEXT_PUBLIC_POSTHOG_KEY read so Next.js statically
+ * inlines the value into client bundles. Never alias via `env = process.env`.
+ */
+export function getPostHogKey(): string | null {
+  const key = process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim();
+  return key ? key : null;
+}
+
+/**
+ * Direct process.env.NEXT_PUBLIC_POSTHOG_HOST read (defaults to US cloud).
+ */
+export function getPostHogHost(): string {
+  const host = process.env.NEXT_PUBLIC_POSTHOG_HOST?.trim();
+  return host || DEFAULT_POSTHOG_HOST;
+}
+
+export function isPostHogExcludedPath(
+  pathname: string | null | undefined
+): boolean {
+  return matchesRoot(pathname, EXCLUDED_ROOTS);
+}
+
+export function isPostHogNoReplayPath(
+  pathname: string | null | undefined
+): boolean {
+  return matchesRoot(pathname, NO_REPLAY_ROOTS);
+}
+
+export function isPostHogSessionRecordingAllowedPath(
+  pathname: string | null | undefined
+): boolean {
+  const path = normalizePathname(pathname);
+  if (!path) return false;
+  if (isPostHogExcludedPath(path) || isPostHogNoReplayPath(path)) return false;
+  return (SESSION_RECORDING_ALLOWED as readonly string[]).includes(path);
+}
+
+/** Strip query strings and hash fragments from analytics URLs. */
+export function stripUrlQueryAndHash(url: string): string {
+  try {
+    const base =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "https://storyssummit.net";
+    const parsed = new URL(url, base);
+    parsed.search = "";
+    parsed.hash = "";
+    // Preserve relative-looking inputs as path-only when they started relative.
+    if (url.startsWith("/") && !url.startsWith("//")) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}` || "/";
+    }
+    return parsed.toString();
+  } catch {
+    return url.split("?")[0]?.split("#")[0] || url;
+  }
+}
+
+/** Alias of stripUrlQueryAndHash (existing call sites/tests). */
+export function sanitizeAnalyticsUrl(url: string): string {
+  return stripUrlQueryAndHash(url);
+}
+
+/**
+ * Heatmap URL keys must not retain excluded or youth/payment route URLs
+ * (even with query strings), and surviving keys must have query/hash stripped.
+ */
+function isPostHogHeatmapBlockedPath(
+  pathname: string | null | undefined
+): boolean {
+  return (
+    isPostHogExcludedPath(pathname) || isPostHogNoReplayPath(pathname)
+  );
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value)
+  );
+}
+
+function mergeHeatmapEntries(
+  existing: unknown,
+  incoming: unknown
+): unknown {
+  if (Array.isArray(existing) && Array.isArray(incoming)) {
+    return [...existing, ...incoming];
+  }
+  if (existing === undefined) return incoming;
+  if (incoming === undefined) return existing;
+  if (Array.isArray(existing)) return [...existing, incoming];
+  if (Array.isArray(incoming)) return [existing, ...incoming];
+  return [existing, incoming];
+}
+
+/**
+ * Rebuild `$heatmap_data` so URL object keys never leak Stripe/youth query
+ * params or excluded/sensitive pathnames.
+ * Returns null when every entry was dropped.
+ */
+export function sanitizeHeatmapData(
+  heatmapData: Record<string, unknown>
+): Record<string, unknown> | null {
+  const rebuilt: Record<string, unknown> = {};
+
+  for (const [rawUrl, entry] of Object.entries(heatmapData)) {
+    const path = pathnameFromUrl(rawUrl);
+    if (isPostHogHeatmapBlockedPath(path)) {
+      continue;
+    }
+
+    const sanitizedKey = stripUrlQueryAndHash(rawUrl);
+    const sanitizedPath = pathnameFromUrl(sanitizedKey);
+    if (isPostHogHeatmapBlockedPath(sanitizedPath)) {
+      continue;
+    }
+
+    rebuilt[sanitizedKey] = mergeHeatmapEntries(rebuilt[sanitizedKey], entry);
+  }
+
+  return Object.keys(rebuilt).length > 0 ? rebuilt : null;
+}
+
+function isHeatmapOnlyEvent(eventName: string | undefined): boolean {
+  return (
+    eventName === "$heatmap" ||
+    eventName === "$$heatmap" ||
+    eventName === "$heatmap_data"
+  );
+}
+
+function pathnameFromUrl(url: unknown): string | undefined {
+  if (typeof url !== "string" || !url) return undefined;
+  try {
+    const base =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "https://storyssummit.net";
+    return new URL(url, base).pathname;
+  } catch {
+    return normalizePathname(url);
+  }
+}
+
+function stripPiiProperties(
+  properties: Record<string, unknown>
+): Record<string, unknown> {
+  const cleaned: Record<string, unknown> = { ...properties };
+  for (const key of PII_PROPERTY_KEYS) {
+    delete cleaned[key];
+  }
+  return cleaned;
+}
+
+function sanitizeUrlProperties(
+  properties: Record<string, unknown>
+): Record<string, unknown> {
+  const cleaned: Record<string, unknown> = { ...properties };
+
+  for (const key of URL_PROPERTY_KEYS) {
+    const value = cleaned[key];
+    if (typeof value === "string") {
+      cleaned[key] = stripUrlQueryAndHash(value);
+    }
+  }
+
+  for (const [key, value] of Object.entries(cleaned)) {
+    if (typeof value !== "string") continue;
+    if (URL_PROPERTY_KEYS.includes(key as (typeof URL_PROPERTY_KEYS)[number])) {
+      continue;
+    }
+    if (
+      key.toLowerCase().includes("url") &&
+      (value.includes("?") || value.includes("#") || /^https?:\/\//i.test(value))
+    ) {
+      cleaned[key] = stripUrlQueryAndHash(value);
+    }
+  }
+
+  return cleaned;
+}
+
+function applyHeatmapDataSanitization(
+  eventName: string | undefined,
+  properties: Record<string, unknown>
+): Record<string, unknown> | null {
+  if (!Object.prototype.hasOwnProperty.call(properties, "$heatmap_data")) {
+    return properties;
+  }
+
+  const raw = properties.$heatmap_data;
+  const next = { ...properties };
+
+  if (!isPlainObject(raw)) {
+    delete next.$heatmap_data;
+    if (isHeatmapOnlyEvent(eventName)) {
+      return null;
+    }
+    return next;
+  }
+
+  const sanitized = sanitizeHeatmapData(raw);
+  if (!sanitized) {
+    delete next.$heatmap_data;
+    if (isHeatmapOnlyEvent(eventName)) {
+      return null;
+    }
+    return next;
+  }
+
+  next.$heatmap_data = sanitized;
+  return next;
+}
+
+export function filterPostHogBeforeSend(
+  event: PostHogCaptureEvent | null | undefined
+): PostHogCaptureEvent | null {
+  if (!event) return null;
+
+  const windowPath =
+    typeof window !== "undefined" ? window.location.pathname : undefined;
+  const eventPath = event.properties?.$pathname;
+  const eventPathname =
+    typeof eventPath === "string" ? eventPath : undefined;
+  const currentUrlPath = pathnameFromUrl(event.properties?.$current_url);
+
+  if (
+    isPostHogExcludedPath(windowPath) ||
+    isPostHogExcludedPath(eventPathname) ||
+    isPostHogExcludedPath(currentUrlPath)
+  ) {
+    return null;
+  }
+
+  if (!event.properties || typeof event.properties !== "object") {
+    return event;
+  }
+
+  const withoutPii = stripPiiProperties(event.properties);
+  const withUrls = sanitizeUrlProperties(withoutPii);
+  const withHeatmaps = applyHeatmapDataSanitization(event.event, withUrls);
+  if (!withHeatmaps) {
+    return null;
+  }
+
+  return {
+    ...event,
+    properties: withHeatmaps,
+  };
+}
+
+export function applyPostHogRoutePolicy(
+  posthog: PostHogClient,
+  pathname: string | null | undefined
+): void {
+  if (isPostHogExcludedPath(pathname)) {
+    posthog.stopSessionRecording?.();
+    posthog.opt_out_capturing?.();
+    return;
+  }
+
+  posthog.opt_in_capturing?.();
+
+  if (isPostHogSessionRecordingAllowedPath(pathname)) {
+    posthog.startSessionRecording?.();
+  } else {
+    posthog.stopSessionRecording?.();
+  }
+}
+
+/**
+ * Official PostHog JS snippet (array.js loader). Do not add posthog-js to
+ * package.json — this injects the lightweight stub that queues calls until
+ * array.js loads.
+ */
+function ensurePostHogSnippet(): PostHogClient {
+  if (typeof window === "undefined") {
+    throw new Error("PostHog can only initialize in the browser");
+  }
+
+  if (window.posthog && typeof window.posthog.init === "function") {
+    return window.posthog;
+  }
+
+  const posthogBootstrap = ((
+    f: Document,
+    b: Window & { posthog?: PostHogClient }
+  ) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const e: any = b.posthog || [];
+    if (e.__SV) return e;
+
+    b.posthog = e;
+    e._i = [];
+    e.init = function (
+      token: string,
+      config: Record<string, unknown>,
+      name?: string
+    ) {
+      function assignStub(target: PostHogClient, method: string) {
+        const parts = method.split(".");
+        let cursor: Record<string, unknown> = target as unknown as Record<
+          string,
+          unknown
+        >;
+        let methodName = method;
+        if (parts.length === 2) {
+          cursor = cursor[parts[0]] as Record<string, unknown>;
+          methodName = parts[1];
+        }
+        cursor[methodName] = function (...args: unknown[]) {
+          (target as unknown as unknown[]).push([method, ...args]);
+        };
+      }
+
+      const script = f.createElement("script");
+      script.type = "text/javascript";
+      script.crossOrigin = "anonymous";
+      script.async = true;
+      script.dataset.storysummitPosthog = "true";
+      const apiHost = String(config.api_host || DEFAULT_POSTHOG_HOST);
+      script.src =
+        apiHost.replace(".i.posthog.com", "-assets.i.posthog.com") +
+        "/static/array.js";
+      const firstScript = f.getElementsByTagName("script")[0];
+      if (firstScript?.parentNode) {
+        firstScript.parentNode.insertBefore(script, firstScript);
+      } else {
+        (f.head || f.body || f.documentElement).appendChild(script);
+      }
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      let instance: any = e;
+      if (name !== undefined) {
+        instance = e[name] = [];
+      } else {
+        name = "posthog";
+      }
+
+      instance.people = instance.people || [];
+      instance.toString = function (this: unknown, skipStub?: boolean) {
+        let label = "posthog";
+        if (name !== "posthog") label += `.${name}`;
+        if (!skipStub) label += " (stub)";
+        return label;
+      };
+      instance.people.toString = function () {
+        return `${instance.toString(1)}.people (stub)`;
+      };
+
+      const methods =
+        "init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagPayload isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_out_capturing debug".split(
+          " "
+        );
+
+      for (const method of methods) {
+        assignStub(instance, method);
+      }
+
+      e._i.push([token, config, name]);
+    };
+    e.__SV = 1;
+    return e as PostHogClient;
+  })(document, window);
+
+  return posthogBootstrap;
+}
+
+export function initPostHog(
+  pathname?: string | null
+): boolean {
+  const key = getPostHogKey();
+  if (!key) return false;
+  if (typeof window === "undefined") return false;
+  if (window.__storysummitPostHogInitialized) return true;
+
+  const currentPath =
+    pathname ??
+    (typeof window !== "undefined" ? window.location.pathname : "/");
+
+  const posthog = ensurePostHogSnippet();
+  const initConfig: Record<string, unknown> = {
+    api_host: getPostHogHost(),
+    capture_pageview: false,
+    autocapture: true,
+    capture_heatmaps: true,
+    session_recording: {
+      maskAllInputs: true,
+      maskTextSelector: "*",
+    },
+    before_send: filterPostHogBeforeSend,
+    loaded: (client: PostHogClient) => {
+      const path =
+        typeof window !== "undefined" ? window.location.pathname : currentPath;
+      if (!isPostHogExcludedPath(path)) {
+        applyPostHogRoutePolicy(client, path);
+      }
+    },
+  };
+
+  if (isPostHogNoReplayPath(currentPath) || isPostHogExcludedPath(currentPath)) {
+    initConfig.disable_session_recording = true;
+  }
+
+  posthog.init(key, initConfig);
+  posthog.register({ app: POSTHOG_APP_PROPERTY });
+  window.__storysummitPostHogInitialized = true;
+  return true;
+}
+
+export function capturePostHogEvent(
+  name: string,
+  properties?: Record<string, string | number | boolean | null>
+): void {
+  if (!getPostHogKey()) return;
+  if (typeof window === "undefined") return;
+  if (isPostHogExcludedPath(window.location.pathname)) return;
+
+  const posthog = window.posthog;
+  if (!posthog || typeof posthog.capture !== "function") return;
+
+  posthog.capture(name, properties);
+}
+
+export function handlePostHogPathChange(
+  pathname: string | null | undefined
+): void {
+  if (!getPostHogKey()) return;
+  if (typeof window === "undefined") return;
+
+  const posthog = window.posthog;
+  if (!posthog) return;
+
+  if (isPostHogExcludedPath(pathname)) {
+    posthog.stopSessionRecording?.();
+    posthog.opt_out_capturing?.();
+    return;
+  }
+
+  applyPostHogRoutePolicy(posthog, pathname);
+
+  if (typeof posthog.capture === "function" && pathname) {
+    const sanitizedUrl = stripUrlQueryAndHash(
+      `${window.location.origin}${normalizePathname(pathname) || "/"}`
+    );
+    posthog.capture("$pageview", {
+      $pathname: normalizePathname(pathname) || pathname,
+      $current_url: sanitizedUrl,
+    });
+  }
+}

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Bebas_Neue } from "next/font/google";
+import { PostHogAnalytics } from "@/components/PostHogAnalytics";
+import { PrivacyFooterLink } from "@/components/PrivacyFooterLink";
 import "./globals.css";
 
 const geistSans = localFont({
@@ -46,6 +48,8 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} ${bebasNeue.variable} antialiased`}
       >
         {children}
+        <PrivacyFooterLink />
+        <PostHogAnalytics />
       </body>
     </html>
   );
