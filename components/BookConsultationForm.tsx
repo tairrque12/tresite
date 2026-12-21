@@ -1,7 +1,8 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
+import { capturePostHogEvent } from "@/lib/posthog";
 
 type FormStatus = "idle" | "submitting" | "success" | "error";
 
@@ -130,6 +131,11 @@ export function BookConsultationForm() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [summary, setSummary] = useState<SubmittedSummary | null>(null);
 
+  useEffect(() => {
+    // Flow start — zero PII.
+    capturePostHogEvent("consultation_started");
+  }, []);
+
   const validate = () => {
     const next: typeof errors = {};
     if (!name.trim()) next.name = "Name is required.";
@@ -179,6 +185,8 @@ export function BookConsultationForm() {
         throw new Error(data?.error || "Failed to submit request");
       }
 
+      // Zero-PII conversion: no email/name/phone/goal text.
+      capturePostHogEvent("consultation_booked");
       setSummary({
         name: name.trim(),
         email: email.trim(),

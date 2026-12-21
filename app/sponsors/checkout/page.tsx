@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, CreditCard, Banknote, Loader2, Phone } from "lucide-react";
@@ -11,6 +11,7 @@ import {
   useStripe,
   useElements,
 } from "@stripe/react-stripe-js";
+import { capturePostHogEvent } from "@/lib/posthog";
 
 const stripePromise = loadStripe(
   process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || ""
@@ -233,6 +234,12 @@ function CheckoutContent() {
   const router = useRouter();
   const tierKey = searchParams.get("tier") || "friend";
   const tier = tiers[tierKey] || tiers.friend;
+  const analyticsTier = tiers[tierKey] ? tierKey : "friend";
+
+  useEffect(() => {
+    // Zero-PII conversion: non-PII tier only (never email/name/phone/query strings).
+    capturePostHogEvent("sponsor_checkout_started", { tier: analyticsTier });
+  }, [analyticsTier]);
 
   const [paymentMethod, setPaymentMethod] = useState<"card" | "cash" | null>(null);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
