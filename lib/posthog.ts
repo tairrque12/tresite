@@ -1,6 +1,12 @@
 export const DEFAULT_POSTHOG_HOST = "https://us.i.posthog.com";
 export const POSTHOG_APP_PROPERTY = "storysummit" as const;
 
+/** Production hosts that may emit PostHog capture + metrics when the key is set. */
+export const POSTHOG_CAPTURE_HOSTS = [
+  "storyssummit.net",
+  "www.storyssummit.net",
+] as const;
+
 const PII_PROPERTY_KEYS = [
   "email",
   "phone",
@@ -20,6 +26,7 @@ const URL_PROPERTY_KEYS = [
 
 const EXCLUDED_ROOTS = [
   "/admin",
+  "/login",
   "/owner",
   "/deleted",
   "/directory",
@@ -116,6 +123,63 @@ export function getPostHogKey(): string | null {
 export function getPostHogHost(): string {
   const host = process.env.NEXT_PUBLIC_POSTHOG_HOST?.trim();
   return host || DEFAULT_POSTHOG_HOST;
+}
+
+/**
+ * True only for StorySummit production hosts. Non-production hosts
+ * (`localhost`, `127.0.0.1`, `*.vercel.app`, unknown) never capture.
+ */
+export function isPostHogCaptureHost(
+  hostname: string | null | undefined
+): boolean {
+  if (!hostname) return false;
+  const host = hostname.toLowerCase().split(":")[0] ?? "";
+  if (!host) return false;
+  if (host === "localhost" || host === "127.0.0.1") return false;
+  if (host.endsWith(".vercel.app")) return false;
+  return (POSTHOG_CAPTURE_HOSTS as readonly string[]).includes(host);
+}
+
+/**
+ * Optional hostname override for Vitest (jsdom cannot redefine
+ * `location.hostname`). Production code never sets this.
+ */
+let hostnameOverrideForTests: string | null | undefined = undefined;
+
+/** @internal Vitest only — pass `undefined` to clear. */
+export function __setPostHogHostnameOverrideForTests(
+  hostname: string | null | undefined
+): void {
+  hostnameOverrideForTests = hostname;
+}
+
+/** Resolve hostname from an explicit value, else the browser location. */
+export function resolvePostHogHostname(
+  hostname?: string | null
+): string | null {
+  if (hostname != null && hostname !== "") return hostname;
+  if (hostnameOverrideForTests !== undefined) return hostnameOverrideForTests;
+  if (typeof window !== "undefined") return window.location.hostname;
+  return null;
+}
+
+/**
+ * Key set AND production host. Optional hostname is for server/API callers;
+ * clients fall back to `window.location.hostname`.
+ */
+export function shouldCapturePostHog(hostname?: string | null): boolean {
+  if (!getPostHogKey()) return false;
+  return isPostHogCaptureHost(resolvePostHogHostname(hostname));
+}
+
+/** Stamp `app: "storysummit"` onto event properties (mutates a shallow copy). */
+export function ensurePostHogAppProperty(
+  properties: Record<string, unknown> | null | undefined
+): Record<string, unknown> {
+  return {
+    ...(properties && typeof properties === "object" ? properties : {}),
+    app: POSTHOG_APP_PROPERTY,
+  };
 }
 
 export function isPostHogExcludedPath(
@@ -473,20 +537,24 @@ export function filterPostHogBeforeSend(
     return null;
   }
 
-  if (!event.properties || typeof event.properties !== "object") {
-    return event;
-  }
-
   // Preserve SDK ingest token across all scrubbing steps.
-  const sdkToken = event.properties.token;
+  const sdkToken =
+    event.properties && typeof event.properties === "object"
+      ? event.properties.token
+      : undefined;
 
-  let properties: Record<string, unknown> = stripPiiProperties(
-    event.properties
+  let properties: Record<string, unknown> = ensurePostHogAppProperty(
+    event.properties && typeof event.properties === "object"
+      ? stripPiiProperties(event.properties)
+      : {}
   );
   if (isExceptionEvent) {
     properties = sanitizeExceptionProperties(properties);
   }
   properties = sanitizeUrlProperties(properties);
+  // Fallback stamp: every surviving event carries app, even if register()
+  // had not yet applied (e.g. early $opt_in / $pageview).
+  properties = ensurePostHogAppProperty(properties);
 
   const withHeatmaps = applyHeatmapDataSanitization(event.event, properties);
   if (!withHeatmaps) {
@@ -626,6 +694,7 @@ export function initPostHog(
   const key = getPostHogKey();
   if (!key) return false;
   if (typeof window === "undefined") return false;
+  if (!shouldCapturePostHog()) return false;
   if (window.__storysummitPostHogInitialized) return true;
 
   const currentPath =
@@ -642,10 +711,13 @@ export function initPostHog(
     capture_exceptions: true,
     session_recording: {
       maskAllInputs: true,
+      maskAllText: true,
       maskTextSelector: "*",
     },
     before_send: filterPostHogBeforeSend,
     loaded: (client: PostHogClient) => {
+      // Register before route policy / opt-in so early SDK events carry app.
+      client.register?.({ app: POSTHOG_APP_PROPERTY });
       const path =
         typeof window !== "undefined" ? window.location.pathname : currentPath;
       if (!isPostHogExcludedPath(path)) {
@@ -658,6 +730,8 @@ export function initPostHog(
     initConfig.disable_session_recording = true;
   }
 
+  // Register immediately after init (queued on the stub) so the first
+  // processed events — including $pageview / $opt_in — inherit app.
   posthog.init(key, initConfig);
   posthog.register({ app: POSTHOG_APP_PROPERTY });
   window.__storysummitPostHogInitialized = true;
@@ -668,20 +742,25 @@ export function capturePostHogEvent(
   name: string,
   properties?: Record<string, string | number | boolean | null>
 ): void {
-  if (!getPostHogKey()) return;
+  if (!shouldCapturePostHog()) return;
   if (typeof window === "undefined") return;
   if (isPostHogExcludedPath(window.location.pathname)) return;
 
   const posthog = window.posthog;
   if (!posthog || typeof posthog.capture !== "function") return;
 
-  posthog.capture(name, properties);
+  posthog.capture(
+    name,
+    ensurePostHogAppProperty(
+      properties as Record<string, unknown> | undefined
+    ) as Record<string, string | number | boolean | null>
+  );
 }
 
 export function handlePostHogPathChange(
   pathname: string | null | undefined
 ): void {
-  if (!getPostHogKey()) return;
+  if (!shouldCapturePostHog()) return;
   if (typeof window === "undefined") return;
 
   const posthog = window.posthog;
@@ -699,9 +778,12 @@ export function handlePostHogPathChange(
     const sanitizedUrl = stripUrlQueryAndHash(
       `${window.location.origin}${normalizePathname(pathname) || "/"}`
     );
-    posthog.capture("$pageview", {
-      $pathname: normalizePathname(pathname) || pathname,
-      $current_url: sanitizedUrl,
-    });
+    posthog.capture(
+      "$pageview",
+      ensurePostHogAppProperty({
+        $pathname: normalizePathname(pathname) || pathname,
+        $current_url: sanitizedUrl,
+      })
+    );
   }
 }

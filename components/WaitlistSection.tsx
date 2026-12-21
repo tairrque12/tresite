@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { capturePostHogEvent } from "@/lib/posthog";
 
 type FormStatus = "idle" | "submitting" | "success" | "error";
 
@@ -55,6 +56,8 @@ export function WaitlistSection() {
         throw new Error(data?.error || "Failed to join waitlist");
       }
 
+      // Zero-PII conversion: no email/name/phone/form text.
+      capturePostHogEvent("waitlist_submitted");
       setStatus("success");
       setName("");
       setEmail("");

@@ -3,6 +3,8 @@ import {
   POSTHOG_APP_PROPERTY,
   getPostHogHost,
   getPostHogKey,
+  resolvePostHogHostname,
+  shouldCapturePostHog,
 } from "@/lib/posthog";
 
 export const METRICS_EXPORT_TIMEOUT_MS = 1200;
@@ -205,11 +207,14 @@ export function buildOtLpExportBody(metrics: OtLpMetric[]): OtLpExportBody {
 
 /**
  * Fail-open OTLP/JSON export. Never throws. Aborts at ≤1200ms so serverless
- * responses are not held open. No-ops when the project key is unset.
+ * responses are not held open. No-ops when the project key is unset or the
+ * hostname is non-production.
  */
 export async function exportPostHogMetrics(
-  metrics: OtLpMetric[]
+  metrics: OtLpMetric[],
+  hostname?: string | null
 ): Promise<void> {
+  if (!shouldCapturePostHog(hostname)) return;
   const key = getPostHogKey();
   if (!key) return;
   if (!metrics.length) return;
@@ -238,13 +243,15 @@ export async function exportPostHogMetrics(
 /**
  * Emit `app.api.requests` + `app.api.duration_ms` for a public API route.
  * Awaits the fail-open export so Vercel serverless can flush before freeze.
+ * Requires a production hostname (pass from the request URL).
  */
 export async function recordApiMetrics(options: {
   route: string;
   status: number;
   durationMs: number;
+  hostname?: string | null;
 }): Promise<void> {
-  if (!getPostHogKey()) return;
+  if (!shouldCapturePostHog(options.hostname)) return;
 
   const route = normalizePathname(options.route);
   if (!route || isApiMetricsExcludedRoute(route)) return;
@@ -256,10 +263,21 @@ export async function recordApiMetrics(options: {
     stringAttr("status_class", statusClass),
   ];
 
-  await exportPostHogMetrics([
-    buildCounterMetric(METRIC_API_REQUESTS, 1, attrs),
-    buildHistogramMetric(METRIC_API_DURATION_MS, options.durationMs, attrs),
-  ]);
+  await exportPostHogMetrics(
+    [
+      buildCounterMetric(METRIC_API_REQUESTS, 1, attrs),
+      buildHistogramMetric(METRIC_API_DURATION_MS, options.durationMs, attrs),
+    ],
+    options.hostname
+  );
+}
+
+function hostnameFromRequest(request: Request): string | null {
+  try {
+    return new URL(request.url).hostname;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -268,6 +286,7 @@ export async function recordApiMetrics(options: {
  */
 export function withApiMetrics(route: string, handler: ApiHandler): ApiHandler {
   return async (request, context) => {
+    const hostname = hostnameFromRequest(request);
     const started = Date.now();
     try {
       const response = await handler(request, context);
@@ -275,6 +294,7 @@ export function withApiMetrics(route: string, handler: ApiHandler): ApiHandler {
         route,
         status: response.status,
         durationMs: Date.now() - started,
+        hostname,
       });
       return response;
     } catch (error) {
@@ -282,60 +302,63 @@ export function withApiMetrics(route: string, handler: ApiHandler): ApiHandler {
         route,
         status: 500,
         durationMs: Date.now() - started,
+        hostname,
       });
       throw error;
     }
   };
 }
 
-function readNavigationLoadMs(): number | null {
+/**
+ * Read `PerformanceNavigationTiming.duration` after load has settled.
+ * Returns null when the entry is missing or duration is not yet usable.
+ */
+export function readNavigationDurationMs(): number | null {
   if (typeof performance === "undefined") return null;
   const entries = performance.getEntriesByType?.(
     "navigation"
   ) as PerformanceNavigationTiming[] | undefined;
   const nav = entries?.[0];
   if (!nav) return null;
-  if (
-    typeof nav.loadEventEnd !== "number" ||
-    !Number.isFinite(nav.loadEventEnd) ||
-    nav.loadEventEnd <= 0
-  ) {
+  const duration = nav.duration;
+  if (typeof duration !== "number" || !Number.isFinite(duration) || duration < 0) {
     return null;
   }
-  const start =
-    typeof nav.startTime === "number" && Number.isFinite(nav.startTime)
-      ? nav.startTime
-      : 0;
-  const duration = nav.loadEventEnd - start;
-  return duration >= 0 ? duration : null;
+  return duration;
 }
 
 async function emitPageLoadMetric(
   pathname: string,
-  durationMs: number
+  durationMs: number,
+  hostname?: string | null
 ): Promise<void> {
   const path = normalizePathname(pathname);
   if (!path || isPageMetricsExcludedPath(path)) return;
 
-  await exportPostHogMetrics([
-    buildHistogramMetric(METRIC_WEB_PAGE_LOAD_MS, durationMs, [
-      stringAttr("app", METRIC_APP),
-      stringAttr("pathname", path),
-    ]),
-  ]);
+  await exportPostHogMetrics(
+    [
+      buildHistogramMetric(METRIC_WEB_PAGE_LOAD_MS, durationMs, [
+        stringAttr("app", METRIC_APP),
+        stringAttr("pathname", path),
+      ]),
+    ],
+    hostname
+  );
 }
 
 /**
  * Capture `app.web.page_load_ms` for the initial public document navigation.
  *
  * Retains the pathname passed at call time (never a later SPA route).
- * If `document.readyState !== "complete"`, waits for `window` `load` so
- * `loadEventEnd` is populated, then removes the listener.
+ * If `document.readyState !== "complete"`, waits for `window` `load`, then
+ * defers reading `PerformanceNavigationTiming.duration` with
+ * `window.setTimeout(..., 0)` so the navigation entry has settled. Cleans up
+ * both the load listener and the deferred timer on unmount / emit.
  */
 export function captureWebPageLoadMetric(
   pathname: string | null | undefined
 ): () => void {
-  if (!getPostHogKey()) return () => undefined;
+  if (!shouldCapturePostHog()) return () => undefined;
   if (typeof window === "undefined" || typeof document === "undefined") {
     return () => undefined;
   }
@@ -345,32 +368,51 @@ export function captureWebPageLoadMetric(
     return () => undefined;
   }
 
+  const hostname = resolvePostHogHostname();
+  if (!shouldCapturePostHog(hostname)) return () => undefined;
+
   let cleanedUp = false;
   let onLoad: (() => void) | null = null;
+  let deferTimer: number | null = null;
 
   const cleanup = () => {
     if (cleanedUp) return;
     cleanedUp = true;
+    if (deferTimer != null) {
+      window.clearTimeout(deferTimer);
+      deferTimer = null;
+    }
     if (onLoad) {
       window.removeEventListener("load", onLoad);
       onLoad = null;
     }
   };
 
-  const tryEmit = () => {
-    const durationMs = readNavigationLoadMs();
-    if (durationMs == null) return;
-    cleanup();
-    void emitPageLoadMetric(retainedPath, durationMs);
+  const scheduleEmit = () => {
+    if (cleanedUp) return;
+    if (deferTimer != null) {
+      window.clearTimeout(deferTimer);
+    }
+    deferTimer = window.setTimeout(() => {
+      deferTimer = null;
+      if (cleanedUp) return;
+      const durationMs = readNavigationDurationMs();
+      if (durationMs == null) {
+        cleanup();
+        return;
+      }
+      cleanup();
+      void emitPageLoadMetric(retainedPath, durationMs, hostname);
+    }, 0) as unknown as number;
   };
 
   if (document.readyState === "complete") {
-    tryEmit();
+    scheduleEmit();
     return cleanup;
   }
 
   onLoad = () => {
-    tryEmit();
+    scheduleEmit();
   };
   window.addEventListener("load", onLoad);
   return cleanup;

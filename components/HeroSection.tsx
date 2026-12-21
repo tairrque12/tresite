@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useId, useRef, useState, type KeyboardEvent } from "react";
+import { capturePostHogEvent } from "@/lib/posthog";
 
 type Persona = "parent" | "athlete" | "sponsor";
 
@@ -39,12 +40,21 @@ export function HeroSection() {
 
   const activePersona = PERSONAS.find((p) => p.id === active) ?? PERSONAS[0];
 
-  const focusTab = useCallback((index: number) => {
-    const next = PERSONAS[index];
-    if (!next) return;
-    setActive(next.id);
-    tabRefs.current[index]?.focus();
+  const selectAudience = useCallback((persona: Persona) => {
+    setActive(persona);
+    // Zero-PII audience switcher signal.
+    capturePostHogEvent("audience_tab_selected", { audience: persona });
   }, []);
+
+  const focusTab = useCallback(
+    (index: number) => {
+      const next = PERSONAS[index];
+      if (!next) return;
+      selectAudience(next.id);
+      tabRefs.current[index]?.focus();
+    },
+    [selectAudience]
+  );
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     if (event.key === "ArrowRight" || event.key === "ArrowDown") {
@@ -114,7 +124,7 @@ export function HeroSection() {
                       aria-selected={selected}
                       aria-controls={`panel-${persona.id}`}
                       tabIndex={selected ? 0 : -1}
-                      onClick={() => setActive(persona.id)}
+                      onClick={() => selectAudience(persona.id)}
                       onKeyDown={(event) => onTabKeyDown(event, index)}
                     >
                       {persona.label}

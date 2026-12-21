@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TEST_KEY = "phc_test_unit_key";
+const PROD_HOST = "www.storyssummit.net";
 
 type CaptureCall = [string, Record<string, unknown>?];
 
@@ -64,7 +65,7 @@ function installPostHogStub() {
 describe("posthog helpers", () => {
   const originalEnv = { ...process.env };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules();
     process.env = { ...originalEnv };
     delete process.env.NEXT_PUBLIC_POSTHOG_KEY;
@@ -74,10 +75,18 @@ describe("posthog helpers", () => {
     window.history.replaceState({}, "", "/");
     Reflect.deleteProperty(window, "posthog");
     Reflect.deleteProperty(window, "__storysummitPostHogInitialized");
+    const { __setPostHogHostnameOverrideForTests } = await import(
+      "@/lib/posthog"
+    );
+    __setPostHogHostnameOverrideForTests(PROD_HOST);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     process.env = { ...originalEnv };
+    const { __setPostHogHostnameOverrideForTests } = await import(
+      "@/lib/posthog"
+    );
+    __setPostHogHostnameOverrideForTests(undefined);
     vi.restoreAllMocks();
   });
 
@@ -151,6 +160,7 @@ describe("posthog helpers", () => {
       capture_exceptions: true,
       session_recording: {
         maskAllInputs: true,
+        maskAllText: true,
         maskTextSelector: "*",
       },
     });
@@ -166,6 +176,92 @@ describe("posthog helpers", () => {
         (entry[1] as { app?: string })?.app === "storysummit"
     );
     expect(registerCall).toBeTruthy();
+  });
+
+  it("skips init/capture/metrics-facing helpers on non-production hosts even with key set", async () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = TEST_KEY;
+    const {
+      isPostHogCaptureHost,
+      shouldCapturePostHog,
+      initPostHog,
+      capturePostHogEvent,
+      handlePostHogPathChange,
+    } = await import("@/lib/posthog");
+
+    expect(isPostHogCaptureHost("localhost")).toBe(false);
+    expect(isPostHogCaptureHost("127.0.0.1")).toBe(false);
+    expect(isPostHogCaptureHost("tresite-git-main-team.vercel.app")).toBe(
+      false
+    );
+    expect(isPostHogCaptureHost("storyssummit.net")).toBe(true);
+    expect(isPostHogCaptureHost("www.storyssummit.net")).toBe(true);
+
+    const { __setPostHogHostnameOverrideForTests } = await import(
+      "@/lib/posthog"
+    );
+    __setPostHogHostnameOverrideForTests("localhost");
+    expect(shouldCapturePostHog()).toBe(false);
+    expect(initPostHog()).toBe(false);
+    expect(window.posthog).toBeUndefined();
+    expect(
+      document.querySelectorAll("script[data-storysummit-posthog]")
+    ).toHaveLength(0);
+
+    const stub = installPostHogStub();
+    capturePostHogEvent("waitlist_submitted");
+    handlePostHogPathChange("/");
+    expect(stub.captures).toHaveLength(0);
+
+    __setPostHogHostnameOverrideForTests("preview-app.vercel.app");
+    expect(shouldCapturePostHog()).toBe(false);
+    expect(initPostHog()).toBe(false);
+
+    __setPostHogHostnameOverrideForTests("storyssummit.net");
+    expect(shouldCapturePostHog()).toBe(true);
+    Reflect.deleteProperty(window, "__storysummitPostHogInitialized");
+    expect(initPostHog()).toBe(true);
+  });
+
+  it("stamps app via register before first events and before_send fallback", async () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = TEST_KEY;
+    const stub = installPostHogStub();
+    const {
+      initPostHog,
+      filterPostHogBeforeSend,
+      ensurePostHogAppProperty,
+      POSTHOG_APP_PROPERTY,
+    } = await import("@/lib/posthog");
+
+    initPostHog("/");
+    expect(stub.posthog.register).toHaveBeenCalledWith({
+      app: POSTHOG_APP_PROPERTY,
+    });
+    // loaded callback also registers before route policy / opt-in.
+    expect(stub.registers[0]).toEqual({ app: "storysummit" });
+
+    window.history.replaceState({}, "", "/");
+    for (const eventName of ["$pageview", "$opt_in", "$pageleave", "$exception"]) {
+      const cleaned = filterPostHogBeforeSend({
+        event: eventName,
+        properties: {
+          token: TEST_KEY,
+          $pathname: "/",
+          $current_url: "https://www.storyssummit.net/",
+        },
+      });
+      expect(cleaned?.properties?.app).toBe("storysummit");
+    }
+
+    // Events that somehow arrive without app still get stamped.
+    const missingApp = filterPostHogBeforeSend({
+      event: "$pageview",
+      properties: { $pathname: "/gallery" },
+    });
+    expect(missingApp?.properties?.app).toBe("storysummit");
+    expect(ensurePostHogAppProperty({ placement: "hero" })).toEqual({
+      placement: "hero",
+      app: "storysummit",
+    });
   });
 
   it("uses NEXT_PUBLIC_POSTHOG_HOST when provided", async () => {
@@ -197,13 +293,15 @@ describe("posthog helpers", () => {
     expect(queuedInit[1].disable_session_recording).toBe(true);
   });
 
-  it("excludes /admin, /owner, /deleted, /directory, /auth, /api (and subpaths)", async () => {
+  it("excludes /admin, /login, /owner, /deleted, /directory, /auth, /api (and subpaths)", async () => {
     const { isPostHogExcludedPath } = await import("@/lib/posthog");
 
     expect(isPostHogExcludedPath("/admin")).toBe(true);
     expect(isPostHogExcludedPath("/admin/")).toBe(true);
     expect(isPostHogExcludedPath("/admin/login")).toBe(true);
     expect(isPostHogExcludedPath("/admin/registrations")).toBe(true);
+    expect(isPostHogExcludedPath("/login")).toBe(true);
+    expect(isPostHogExcludedPath("/login/callback")).toBe(true);
     expect(isPostHogExcludedPath("/owner")).toBe(true);
     expect(isPostHogExcludedPath("/owner/settings")).toBe(true);
     expect(isPostHogExcludedPath("/deleted")).toBe(true);
@@ -345,6 +443,7 @@ describe("posthog helpers", () => {
       event: "form_submit",
       properties: {
         placement: "hero",
+        app: "storysummit",
         $current_url: "https://storyssummit.net/sponsors/success",
         $referrer: "https://storyssummit.net/register",
         $session_entry_url: "https://storyssummit.net/gallery",
@@ -453,18 +552,33 @@ describe("posthog helpers", () => {
 
     const origin = window.location.origin;
     expect(stub.captures).toEqual([
-      ["$pageview", { $pathname: "/", $current_url: `${origin}/` }],
       [
         "$pageview",
-        { $pathname: "/gallery", $current_url: `${origin}/gallery` },
+        { $pathname: "/", $current_url: `${origin}/`, app: "storysummit" },
       ],
       [
         "$pageview",
-        { $pathname: "/privacy", $current_url: `${origin}/privacy` },
+        {
+          $pathname: "/gallery",
+          $current_url: `${origin}/gallery`,
+          app: "storysummit",
+        },
       ],
       [
         "$pageview",
-        { $pathname: "/sponsors", $current_url: `${origin}/sponsors` },
+        {
+          $pathname: "/privacy",
+          $current_url: `${origin}/privacy`,
+          app: "storysummit",
+        },
+      ],
+      [
+        "$pageview",
+        {
+          $pathname: "/sponsors",
+          $current_url: `${origin}/sponsors`,
+          app: "storysummit",
+        },
       ],
     ]);
     expect(stub.calls.stopSessionRecording).toBeGreaterThanOrEqual(3);
@@ -474,6 +588,7 @@ describe("posthog helpers", () => {
     expect(stub.posthog.register).toHaveBeenCalledWith({ app: "storysummit" });
     expect(stub.posthog.__initConfig?.session_recording).toEqual({
       maskAllInputs: true,
+      maskAllText: true,
       maskTextSelector: "*",
     });
   });
@@ -504,14 +619,26 @@ describe("posthog helpers", () => {
     expect(stub.captures).toEqual([
       [
         "$pageview",
-        { $pathname: "/register", $current_url: `${origin}/register` },
+        {
+          $pathname: "/register",
+          $current_url: `${origin}/register`,
+          app: "storysummit",
+        },
       ],
-      ["$pageview", { $pathname: "/book", $current_url: `${origin}/book` }],
+      [
+        "$pageview",
+        {
+          $pathname: "/book",
+          $current_url: `${origin}/book`,
+          app: "storysummit",
+        },
+      ],
       [
         "$pageview",
         {
           $pathname: "/sponsors/checkout",
           $current_url: `${origin}/sponsors/checkout`,
+          app: "storysummit",
         },
       ],
       [
@@ -519,6 +646,7 @@ describe("posthog helpers", () => {
         {
           $pathname: "/sponsors/success",
           $current_url: `${origin}/sponsors/success`,
+          app: "storysummit",
         },
       ],
     ]);
@@ -564,7 +692,7 @@ describe("posthog helpers", () => {
     capturePostHogEvent("cta_click", { placement: "api" });
 
     expect(stub.captures).toEqual([
-      ["cta_click", { placement: "hero" }],
+      ["cta_click", { placement: "hero", app: "storysummit" }],
     ]);
   });
 
@@ -577,6 +705,8 @@ describe("posthog helpers", () => {
     const blocked = [
       "/admin",
       "/admin/login",
+      "/login",
+      "/login/callback",
       "/owner",
       "/deleted",
       "/directory",
@@ -719,6 +849,7 @@ describe("posthog helpers", () => {
     expect(cleaned).not.toBeNull();
     expect(cleaned?.event).toBe("$exception");
     expect(cleaned?.properties?.token).toBe(TEST_KEY);
+    expect(cleaned?.properties?.app).toBe("storysummit");
     expect(cleaned?.properties?.distinct_id).toBe("anon-1");
     expect(cleaned?.properties?.$pathname).toBe("/gallery");
     expect(cleaned?.properties?.$current_url).toBe(
@@ -995,6 +1126,7 @@ describe("posthog helpers", () => {
     expect(cleaned).not.toBeNull();
     expect(cleaned?.event).toBe("$pageleave");
     expect(cleaned?.properties).toEqual({
+      app: "storysummit",
       $current_url: "https://storyssummit.net/gallery",
       $referrer: "https://storyssummit.net/register",
       $session_entry_url: "https://storyssummit.net/",

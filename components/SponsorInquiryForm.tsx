@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { capturePostHogEvent } from "@/lib/posthog";
 
 type FormStatus = "idle" | "submitting" | "success" | "error";
 
@@ -87,6 +88,11 @@ export function SponsorInquiryForm() {
         throw new Error(data?.error || "Failed to send inquiry");
       }
 
+      // Zero-PII conversion: optional non-PII tier only (no email/name/message).
+      capturePostHogEvent(
+        "sponsor_inquiry_submitted",
+        tier ? { tier } : undefined
+      );
       setStatus("success");
       setName("");
       setOrganization("");

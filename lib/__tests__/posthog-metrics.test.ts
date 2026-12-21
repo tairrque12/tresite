@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 
 const TEST_KEY = "phc_test_metrics_key_storysummit";
+const PROD_HOST = "www.storyssummit.net";
 
 type FetchCall = {
   url: string;
@@ -69,7 +70,7 @@ describe("posthog metrics (OTLP/JSON)", () => {
   let fetchMock: ReturnType<typeof vi.fn>;
   let fetchCalls: FetchCall[];
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules();
     vi.useRealTimers();
     delete process.env.NEXT_PUBLIC_POSTHOG_KEY;
@@ -83,9 +84,17 @@ describe("posthog metrics (OTLP/JSON)", () => {
       return new Response("{}", { status: 200 });
     });
     vi.stubGlobal("fetch", fetchMock);
+    const { __setPostHogHostnameOverrideForTests } = await import(
+      "@/lib/posthog"
+    );
+    __setPostHogHostnameOverrideForTests(PROD_HOST);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    const { __setPostHogHostnameOverrideForTests } = await import(
+      "@/lib/posthog"
+    );
+    __setPostHogHostnameOverrideForTests(undefined);
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     vi.useRealTimers();
@@ -163,14 +172,18 @@ describe("posthog metrics (OTLP/JSON)", () => {
       route: "/api/waitlist",
       status: 201,
       durationMs: 42.5,
+      hostname: PROD_HOST,
     });
 
-    await exportPostHogMetrics([
-      buildHistogramMetric(METRIC_WEB_PAGE_LOAD_MS, 320, [
-        { key: "app", value: { stringValue: METRIC_APP } },
-        { key: "pathname", value: { stringValue: "/gallery" } },
-      ]),
-    ]);
+    await exportPostHogMetrics(
+      [
+        buildHistogramMetric(METRIC_WEB_PAGE_LOAD_MS, 320, [
+          { key: "app", value: { stringValue: METRIC_APP } },
+          { key: "pathname", value: { stringValue: "/gallery" } },
+        ]),
+      ],
+      PROD_HOST
+    );
 
     expect(fetchMock).toHaveBeenCalled();
     expect(fetchCalls.length).toBeGreaterThanOrEqual(2);
@@ -248,8 +261,61 @@ describe("posthog metrics (OTLP/JSON)", () => {
       route: "/api/book",
       status: 200,
       durationMs: 10,
+      hostname: PROD_HOST,
     });
     expect(fetchCalls[0]?.url).toBe("https://eu.i.posthog.com/i/v1/metrics");
+  });
+
+  it("skips metrics export on localhost / 127.0.0.1 / *.vercel.app even with key set", async () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = TEST_KEY;
+    const {
+      recordApiMetrics,
+      captureWebPageLoadMetric,
+      exportPostHogMetrics,
+      buildCounterMetric,
+    } = await import("@/lib/posthog-metrics");
+
+    await recordApiMetrics({
+      route: "/api/waitlist",
+      status: 200,
+      durationMs: 5,
+      hostname: "localhost",
+    });
+    await recordApiMetrics({
+      route: "/api/waitlist",
+      status: 200,
+      durationMs: 5,
+      hostname: "127.0.0.1",
+    });
+    await recordApiMetrics({
+      route: "/api/waitlist",
+      status: 200,
+      durationMs: 5,
+      hostname: "storysummit-git-main.vercel.app",
+    });
+    await exportPostHogMetrics(
+      [buildCounterMetric("app.api.requests", 1, [])],
+      "preview.vercel.app"
+    );
+
+    const { __setPostHogHostnameOverrideForTests } = await import(
+      "@/lib/posthog"
+    );
+    __setPostHogHostnameOverrideForTests("localhost");
+    Object.defineProperty(document, "readyState", {
+      configurable: true,
+      get: () => "complete",
+    });
+    captureWebPageLoadMetric("/");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await recordApiMetrics({
+      route: "/api/waitlist",
+      status: 200,
+      durationMs: 5,
+      hostname: "storyssummit.net",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("strictly excludes private routes and never attaches PII attributes", async () => {
@@ -287,11 +353,13 @@ describe("posthog metrics (OTLP/JSON)", () => {
       route: "/api/admin/registrations",
       status: 200,
       durationMs: 5,
+      hostname: PROD_HOST,
     });
     await recordApiMetrics({
       route: "/api/auth/session",
       status: 200,
       durationMs: 5,
+      hostname: PROD_HOST,
     });
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -300,6 +368,7 @@ describe("posthog metrics (OTLP/JSON)", () => {
       route: "/api/verify-payment?payment_intent=pi_secret_abc&email=kid@x.com",
       status: 200,
       durationMs: 8,
+      hostname: PROD_HOST,
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const payload = parseBody(fetchCalls[0].init);
@@ -334,8 +403,9 @@ describe("posthog metrics (OTLP/JSON)", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("waits for window load when readyState !== complete, retains initial pathname, cleans up listener", async () => {
+  it("waits for window load, defers duration via setTimeout(0), retains pathname, cleans up timer+listener", async () => {
     process.env.NEXT_PUBLIC_POSTHOG_KEY = TEST_KEY;
+    vi.useFakeTimers();
 
     let readyState = "interactive";
     Object.defineProperty(document, "readyState", {
@@ -346,6 +416,7 @@ describe("posthog metrics (OTLP/JSON)", () => {
     const navEntry = {
       startTime: 0,
       loadEventEnd: 0,
+      duration: 0,
     };
     vi.spyOn(performance, "getEntriesByType").mockImplementation(
       (type: string) => {
@@ -358,6 +429,8 @@ describe("posthog metrics (OTLP/JSON)", () => {
 
     const addSpy = vi.spyOn(window, "addEventListener");
     const removeSpy = vi.spyOn(window, "removeEventListener");
+    const setTimeoutSpy = vi.spyOn(window, "setTimeout");
+    const clearTimeoutSpy = vi.spyOn(window, "clearTimeout");
 
     const { captureWebPageLoadMetric } = await import("@/lib/posthog-metrics");
 
@@ -371,12 +444,17 @@ describe("posthog metrics (OTLP/JSON)", () => {
     window.history.pushState({}, "", "/sponsors");
     expect(window.location.pathname).toBe("/sponsors");
 
-    // Complete navigation timing, then fire load.
+    // Complete navigation timing, then fire load — duration read is deferred.
     navEntry.loadEventEnd = 487;
+    navEntry.duration = 487;
     readyState = "complete";
     window.dispatchEvent(new Event("load"));
 
-    // Allow the async export to settle.
+    expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 0);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(0);
+
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
@@ -402,21 +480,25 @@ describe("posthog metrics (OTLP/JSON)", () => {
     ).length;
     expect(removeLoadCalls).toBeGreaterThanOrEqual(1);
 
-    // If still waiting, cleanup must remove the listener without emitting.
+    // If still waiting, cleanup must clear timer + listener without emitting.
     fetchCalls.length = 0;
     fetchMock.mockClear();
     readyState = "loading";
     navEntry.loadEventEnd = 0;
+    navEntry.duration = 0;
     const cleanup2 = captureWebPageLoadMetric("/privacy");
     expect(addSpy.mock.calls.filter((c) => c[0] === "load").length).toBeGreaterThanOrEqual(2);
     cleanup2();
+    expect(clearTimeoutSpy).toHaveBeenCalled();
     window.dispatchEvent(new Event("load"));
-    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(0);
     expect(fetchMock).not.toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
-  it("emits immediately when document.readyState is already complete", async () => {
+  it("defers duration read with setTimeout(0) when document.readyState is already complete", async () => {
     process.env.NEXT_PUBLIC_POSTHOG_KEY = TEST_KEY;
+    vi.useFakeTimers();
     Object.defineProperty(document, "readyState", {
       configurable: true,
       get: () => "complete",
@@ -425,20 +507,31 @@ describe("posthog metrics (OTLP/JSON)", () => {
       {
         startTime: 0,
         loadEventEnd: 210,
+        duration: 210,
       } as unknown as PerformanceNavigationTiming,
     ]);
     const addSpy = vi.spyOn(window, "addEventListener");
+    const setTimeoutSpy = vi.spyOn(window, "setTimeout");
 
-    const { captureWebPageLoadMetric } = await import("@/lib/posthog-metrics");
+    const { captureWebPageLoadMetric, readNavigationDurationMs } = await import(
+      "@/lib/posthog-metrics"
+    );
+    expect(readNavigationDurationMs()).toBe(210);
     captureWebPageLoadMetric("/");
+
+    expect(addSpy).not.toHaveBeenCalledWith("load", expect.any(Function));
+    expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 0);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(0);
 
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
-    expect(addSpy).not.toHaveBeenCalledWith("load", expect.any(Function));
 
     const payload = parseBody(fetchCalls[0].init);
     expect(flattenMetricNames(payload)).toContain("app.web.page_load_ms");
+    vi.useRealTimers();
   });
 
   it("fail-open short timeout (AbortController ≤1200ms) never rejects or breaks responses", async () => {
