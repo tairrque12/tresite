@@ -799,6 +799,127 @@ describe("posthog helpers", () => {
     ).toHaveLength(0);
   });
 
+  it("scrubSensitiveText strips query/hash from embedded relative URLs (encoded youth PII)", async () => {
+    const { scrubSensitiveText, filterPostHogBeforeSend } = await import(
+      "@/lib/posthog"
+    );
+
+    expect(
+      scrubSensitiveText(
+        "Failed to fetch /api/waitlist?email=child%40example.com&name=Jordan#form"
+      )
+    ).toBe("Failed to fetch /api/waitlist");
+
+    expect(
+      scrubSensitiveText(
+        "retry GET /register?phone=555-0199&guardian=parent%40example.com"
+      )
+    ).toBe("retry GET /register");
+
+    window.history.replaceState({}, "", "/gallery");
+    const cleaned = filterPostHogBeforeSend({
+      event: "$exception",
+      properties: {
+        token: TEST_KEY,
+        $pathname: "/gallery",
+        $exception_message:
+          "Failed to fetch /api/waitlist?email=child%40example.com&name=Jordan#form",
+        $exception_list: [
+          {
+            type: "Error",
+            value:
+              "NetworkError on /book?email=kid%40example.com&name=Alex#confirm",
+            stacktrace: { type: "raw", frames: [] },
+          },
+        ],
+      },
+    });
+
+    expect(cleaned?.properties?.$exception_message).toBe(
+      "Failed to fetch /api/waitlist"
+    );
+    const list = cleaned?.properties?.$exception_list as Array<{
+      value: string;
+    }>;
+    expect(list[0].value).toBe("NetworkError on /book");
+    const serialized = JSON.stringify(cleaned);
+    expect(serialized).not.toContain("child%40example.com");
+    expect(serialized).not.toContain("kid%40example.com");
+    expect(serialized).not.toContain("name=Jordan");
+    expect(serialized).not.toContain("name=Alex");
+    expect(serialized).not.toContain("email=");
+  });
+
+  it("scrubStackFramePath preserves numeric Next.js chunk hashes (no phone redaction)", async () => {
+    const { scrubStackFramePath, filterPostHogBeforeSend } = await import(
+      "@/lib/posthog"
+    );
+
+    const chunkPath = "/_next/static/chunks/12345678-abcd.js";
+    const chunkUrl = `https://storyssummit.net${chunkPath}`;
+
+    expect(scrubStackFramePath(chunkUrl)).toBe(chunkUrl);
+    expect(scrubStackFramePath(chunkPath)).toBe(chunkPath);
+    expect(
+      scrubStackFramePath(
+        `${chunkUrl}?payment_intent=pi_x&email=parent@example.com#y`
+      )
+    ).toBe(chunkUrl);
+    expect(
+      scrubStackFramePath(
+        `${chunkPath}?payment_intent_client_secret=sec#frame`
+      )
+    ).toBe(chunkPath);
+
+    // Free-text scrubber would still redact phone-like digit runs; frames must not.
+    const { scrubSensitiveText } = await import("@/lib/posthog");
+    expect(scrubSensitiveText(chunkPath)).toContain("[REDACTED_PHONE]");
+    expect(scrubStackFramePath(chunkPath)).not.toContain("[REDACTED_PHONE]");
+    expect(scrubStackFramePath(chunkPath)).toContain("12345678");
+
+    window.history.replaceState({}, "", "/gallery");
+    const cleaned = filterPostHogBeforeSend({
+      event: "$exception",
+      properties: {
+        token: TEST_KEY,
+        $pathname: "/gallery",
+        $exception_message: "chunk load error",
+        $exception_list: [
+          {
+            type: "ChunkLoadError",
+            value: "Loading chunk 12345678 failed",
+            stacktrace: {
+              type: "raw",
+              frames: [
+                {
+                  filename: `${chunkUrl}?payment_intent=pi_frame`,
+                  abs_path: `${chunkPath}?x=1`,
+                  url: `${chunkUrl}?email=parent@example.com`,
+                  function: "loadChunk",
+                  lineno: 1,
+                  colno: 1,
+                },
+              ],
+            },
+          },
+        ],
+      },
+    });
+
+    const frames = (
+      cleaned?.properties?.$exception_list as Array<{
+        stacktrace: { frames: Array<Record<string, string>> };
+      }>
+    )[0].stacktrace.frames;
+    expect(frames[0].filename).toBe(chunkUrl);
+    expect(frames[0].abs_path).toBe(chunkPath);
+    expect(frames[0].url).toBe(chunkUrl);
+    expect(JSON.stringify(frames)).toContain("12345678");
+    expect(JSON.stringify(frames)).not.toContain("[REDACTED_PHONE]");
+    expect(JSON.stringify(frames)).not.toContain("payment_intent");
+    expect(JSON.stringify(frames)).not.toContain("parent@example.com");
+  });
+
   it("before_send drops $pageleave on excluded routes and scrubs URLs/PII on public routes", async () => {
     const { filterPostHogBeforeSend } = await import("@/lib/posthog");
 

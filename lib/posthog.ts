@@ -44,6 +44,9 @@ const PHONE_RE =
 const STRIPE_QUERY_PARAM_RE =
   /([?&])(payment_intent(?:_client_secret)?)=[^&#\s]*/gi;
 const EMBEDDED_URL_RE = /https?:\/\/[^\s"'<>]+/gi;
+/** Relative paths with query/hash embedded in free-text exception messages. */
+const EMBEDDED_RELATIVE_URL_RE =
+  /(^|[\s("'[=])(\/[^\s"'<>?#]+(?:\?[^\s"'<>#]*)?(?:#[^\s"'<>]*)?)/g;
 
 const SESSION_RECORDING_ALLOWED = [
   "/",
@@ -262,19 +265,46 @@ function stripPiiProperties(
 
 /**
  * Scrub emails, phones, Stripe payment query params, and query/hash fragments
- * from free-form strings (exception messages, stack frame paths, etc.).
+ * from free-form strings (exception messages / values). Also strips query/hash
+ * from embedded absolute and relative URLs so encoded youth PII in query
+ * params never leaks.
  */
 export function scrubSensitiveText(value: string): string {
   let next = value.replace(STRIPE_QUERY_PARAM_RE, "$1$2=REDACTED");
   next = next.replace(EMAIL_RE, "[REDACTED_EMAIL]");
   next = next.replace(PHONE_RE, "[REDACTED_PHONE]");
   next = next.replace(EMBEDDED_URL_RE, (url) => stripUrlQueryAndHash(url));
+  next = next.replace(
+    EMBEDDED_RELATIVE_URL_RE,
+    (_match, prefix: string, path: string) =>
+      `${prefix}${stripUrlQueryAndHash(path)}`
+  );
 
-  // Path-only stack frame fields (no whitespace) may still carry query/hash.
+  // Whole-string path-only values (no whitespace) may still carry query/hash.
   if (
     !/\s/.test(next) &&
     (next.includes("?") || next.includes("#")) &&
     !/^https?:\/\//i.test(next)
+  ) {
+    next = stripUrlQueryAndHash(next);
+  }
+
+  return next;
+}
+
+/**
+ * Path-aware scrubber for stack-frame `filename` / `abs_path` / `url`.
+ * Strips query/hash, emails, and Stripe params without applying free-text
+ * phone redaction (which would corrupt Next.js numeric chunk hashes like
+ * `/_next/static/chunks/12345678-abcd.js`).
+ */
+export function scrubStackFramePath(value: string): string {
+  let next = value.replace(STRIPE_QUERY_PARAM_RE, "$1$2=REDACTED");
+  next = next.replace(EMAIL_RE, "[REDACTED_EMAIL]");
+
+  if (
+    !/\s/.test(next) &&
+    (next.includes("?") || next.includes("#") || /^https?:\/\//i.test(next))
   ) {
     next = stripUrlQueryAndHash(next);
   }
@@ -289,7 +319,7 @@ function scrubExceptionFrame(
   for (const key of ["filename", "abs_path", "url"] as const) {
     const value = next[key];
     if (typeof value === "string") {
-      next[key] = scrubSensitiveText(value);
+      next[key] = scrubStackFramePath(value);
     }
   }
   return next;
