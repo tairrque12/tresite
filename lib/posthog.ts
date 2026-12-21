@@ -11,9 +11,21 @@ const PII_PROPERTY_KEYS = [
   "notes",
 ] as const;
 
-const URL_PROPERTY_KEYS = ["$current_url", "$referrer"] as const;
+const URL_PROPERTY_KEYS = [
+  "$current_url",
+  "$referrer",
+  "$session_entry_url",
+  "$session_entry_referrer",
+] as const;
 
-const EXCLUDED_ROOTS = ["/admin", "/api"] as const;
+const EXCLUDED_ROOTS = [
+  "/admin",
+  "/owner",
+  "/deleted",
+  "/directory",
+  "/auth",
+  "/api",
+] as const;
 
 const NO_REPLAY_ROOTS = [
   "/register",
@@ -21,6 +33,17 @@ const NO_REPLAY_ROOTS = [
   "/sponsors/checkout",
   "/sponsors/success",
 ] as const;
+
+/** `$exception` events are also dropped on youth/payment no-replay routes. */
+const EXCEPTION_BLOCKED_ROOTS = [...EXCLUDED_ROOTS, ...NO_REPLAY_ROOTS] as const;
+
+const EMAIL_RE =
+  /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+const PHONE_RE =
+  /(?:\+?1[-.\s]*)?(?:\(?\d{3}\)?[-.\s]*)?\d{3}[-.\s]*\d{4}\b/g;
+const STRIPE_QUERY_PARAM_RE =
+  /([?&])(payment_intent(?:_client_secret)?)=[^&#\s]*/gi;
+const EMBEDDED_URL_RE = /https?:\/\/[^\s"'<>]+/gi;
 
 const SESSION_RECORDING_ALLOWED = [
   "/",
@@ -102,6 +125,12 @@ export function isPostHogNoReplayPath(
   pathname: string | null | undefined
 ): boolean {
   return matchesRoot(pathname, NO_REPLAY_ROOTS);
+}
+
+export function isPostHogExceptionBlockedPath(
+  pathname: string | null | undefined
+): boolean {
+  return matchesRoot(pathname, EXCEPTION_BLOCKED_ROOTS);
 }
 
 export function isPostHogSessionRecordingAllowedPath(
@@ -231,6 +260,100 @@ function stripPiiProperties(
   return cleaned;
 }
 
+/**
+ * Scrub emails, phones, Stripe payment query params, and query/hash fragments
+ * from free-form strings (exception messages, stack frame paths, etc.).
+ */
+export function scrubSensitiveText(value: string): string {
+  let next = value.replace(STRIPE_QUERY_PARAM_RE, "$1$2=REDACTED");
+  next = next.replace(EMAIL_RE, "[REDACTED_EMAIL]");
+  next = next.replace(PHONE_RE, "[REDACTED_PHONE]");
+  next = next.replace(EMBEDDED_URL_RE, (url) => stripUrlQueryAndHash(url));
+
+  // Path-only stack frame fields (no whitespace) may still carry query/hash.
+  if (
+    !/\s/.test(next) &&
+    (next.includes("?") || next.includes("#")) &&
+    !/^https?:\/\//i.test(next)
+  ) {
+    next = stripUrlQueryAndHash(next);
+  }
+
+  return next;
+}
+
+function scrubExceptionFrame(
+  frame: Record<string, unknown>
+): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...frame };
+  for (const key of ["filename", "abs_path", "url"] as const) {
+    const value = next[key];
+    if (typeof value === "string") {
+      next[key] = scrubSensitiveText(value);
+    }
+  }
+  return next;
+}
+
+function scrubExceptionEntry(
+  entry: Record<string, unknown>
+): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...entry };
+
+  if (typeof next.value === "string") {
+    next.value = scrubSensitiveText(next.value);
+  }
+  if (typeof next.type === "string") {
+    next.type = scrubSensitiveText(next.type);
+  }
+
+  const stacktrace = next.stacktrace;
+  if (isPlainObject(stacktrace)) {
+    const frames = stacktrace.frames;
+    if (Array.isArray(frames)) {
+      next.stacktrace = {
+        ...stacktrace,
+        frames: frames.map((frame) =>
+          isPlainObject(frame) ? scrubExceptionFrame(frame) : frame
+        ),
+      };
+    }
+  }
+
+  return next;
+}
+
+/**
+ * Deep-scrub `$exception` payload fields while preserving the SDK ingest
+ * token at `properties.token`.
+ */
+export function sanitizeExceptionProperties(
+  properties: Record<string, unknown>
+): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...properties };
+  const token = next.token;
+
+  if (typeof next.$exception_message === "string") {
+    next.$exception_message = scrubSensitiveText(next.$exception_message);
+  }
+
+  if (Array.isArray(next.$exception_list)) {
+    next.$exception_list = next.$exception_list.map((entry) =>
+      isPlainObject(entry) ? scrubExceptionEntry(entry) : entry
+    );
+  }
+
+  // Youth/form PII keys must never ride along on exception events.
+  const withoutPii = stripPiiProperties(next);
+
+  // Preserve top-level SDK token required by posthog-js ingest.
+  if (token !== undefined) {
+    withoutPii.token = token;
+  }
+
+  return withoutPii;
+}
+
 function sanitizeUrlProperties(
   properties: Record<string, unknown>
 ): Record<string, unknown> {
@@ -302,8 +425,17 @@ export function filterPostHogBeforeSend(
   const eventPathname =
     typeof eventPath === "string" ? eventPath : undefined;
   const currentUrlPath = pathnameFromUrl(event.properties?.$current_url);
+  const isExceptionEvent = event.event === "$exception";
 
-  if (
+  if (isExceptionEvent) {
+    if (
+      isPostHogExceptionBlockedPath(windowPath) ||
+      isPostHogExceptionBlockedPath(eventPathname) ||
+      isPostHogExceptionBlockedPath(currentUrlPath)
+    ) {
+      return null;
+    }
+  } else if (
     isPostHogExcludedPath(windowPath) ||
     isPostHogExcludedPath(eventPathname) ||
     isPostHogExcludedPath(currentUrlPath)
@@ -315,11 +447,24 @@ export function filterPostHogBeforeSend(
     return event;
   }
 
-  const withoutPii = stripPiiProperties(event.properties);
-  const withUrls = sanitizeUrlProperties(withoutPii);
-  const withHeatmaps = applyHeatmapDataSanitization(event.event, withUrls);
+  // Preserve SDK ingest token across all scrubbing steps.
+  const sdkToken = event.properties.token;
+
+  let properties: Record<string, unknown> = stripPiiProperties(
+    event.properties
+  );
+  if (isExceptionEvent) {
+    properties = sanitizeExceptionProperties(properties);
+  }
+  properties = sanitizeUrlProperties(properties);
+
+  const withHeatmaps = applyHeatmapDataSanitization(event.event, properties);
   if (!withHeatmaps) {
     return null;
+  }
+
+  if (sdkToken !== undefined) {
+    withHeatmaps.token = sdkToken;
   }
 
   return {
@@ -463,6 +608,7 @@ export function initPostHog(
     capture_pageview: false,
     autocapture: true,
     capture_heatmaps: true,
+    capture_exceptions: true,
     session_recording: {
       maskAllInputs: true,
       maskTextSelector: "*",

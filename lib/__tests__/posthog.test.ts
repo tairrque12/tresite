@@ -147,11 +147,13 @@ describe("posthog helpers", () => {
       capture_pageview: false,
       autocapture: true,
       capture_heatmaps: true,
+      capture_exceptions: true,
       session_recording: {
         maskAllInputs: true,
         maskTextSelector: "*",
       },
     });
+    expect(queuedInit[1].capture_exceptions).toBe(true);
     expect(typeof queuedInit[1].before_send).toBe("function");
     expect(typeof queuedInit[1].loaded).toBe("function");
 
@@ -193,13 +195,21 @@ describe("posthog helpers", () => {
     expect(queuedInit[1].disable_session_recording).toBe(true);
   });
 
-  it("excludes /admin, /admin/*, /api, and /api/* paths", async () => {
+  it("excludes /admin, /owner, /deleted, /directory, /auth, /api (and subpaths)", async () => {
     const { isPostHogExcludedPath } = await import("@/lib/posthog");
 
     expect(isPostHogExcludedPath("/admin")).toBe(true);
     expect(isPostHogExcludedPath("/admin/")).toBe(true);
     expect(isPostHogExcludedPath("/admin/login")).toBe(true);
     expect(isPostHogExcludedPath("/admin/registrations")).toBe(true);
+    expect(isPostHogExcludedPath("/owner")).toBe(true);
+    expect(isPostHogExcludedPath("/owner/settings")).toBe(true);
+    expect(isPostHogExcludedPath("/deleted")).toBe(true);
+    expect(isPostHogExcludedPath("/deleted/restore")).toBe(true);
+    expect(isPostHogExcludedPath("/directory")).toBe(true);
+    expect(isPostHogExcludedPath("/directory/athletes")).toBe(true);
+    expect(isPostHogExcludedPath("/auth")).toBe(true);
+    expect(isPostHogExcludedPath("/auth/callback")).toBe(true);
     expect(isPostHogExcludedPath("/api")).toBe(true);
     expect(isPostHogExcludedPath("/api/")).toBe(true);
     expect(isPostHogExcludedPath("/api/checkout")).toBe(true);
@@ -321,6 +331,10 @@ describe("posthog helpers", () => {
         $current_url:
           "https://storyssummit.net/sponsors/success?payment_intent=pi_secret",
         $referrer: "https://storyssummit.net/register?waitlist=true#form",
+        $session_entry_url:
+          "https://storyssummit.net/gallery?utm=1&payment_intent=pi_x",
+        $session_entry_referrer:
+          "https://storyssummit.net/book?phone=555-0199#form",
         $pathname: "/sponsors",
       },
     });
@@ -331,6 +345,8 @@ describe("posthog helpers", () => {
         placement: "hero",
         $current_url: "https://storyssummit.net/sponsors/success",
         $referrer: "https://storyssummit.net/register",
+        $session_entry_url: "https://storyssummit.net/gallery",
+        $session_entry_referrer: "https://storyssummit.net/book",
         $pathname: "/sponsors",
       },
     });
@@ -548,5 +564,236 @@ describe("posthog helpers", () => {
     expect(stub.captures).toEqual([
       ["cta_click", { placement: "hero" }],
     ]);
+  });
+
+  it("before_send drops $exception events on excluded and youth/payment routes", async () => {
+    const {
+      filterPostHogBeforeSend,
+      isPostHogExceptionBlockedPath,
+    } = await import("@/lib/posthog");
+
+    const blocked = [
+      "/admin",
+      "/admin/login",
+      "/owner",
+      "/deleted",
+      "/directory",
+      "/auth",
+      "/api",
+      "/api/checkout",
+      "/register",
+      "/register/confirm",
+      "/book",
+      "/sponsors/checkout",
+      "/sponsors/success",
+    ];
+
+    for (const path of blocked) {
+      expect(isPostHogExceptionBlockedPath(path)).toBe(true);
+    }
+    expect(isPostHogExceptionBlockedPath("/")).toBe(false);
+    expect(isPostHogExceptionBlockedPath("/gallery")).toBe(false);
+    expect(isPostHogExceptionBlockedPath("/sponsors")).toBe(false);
+
+    window.history.replaceState({}, "", "/admin/dashboard");
+    expect(
+      filterPostHogBeforeSend({
+        event: "$exception",
+        properties: {
+          token: TEST_KEY,
+          $exception_message: "boom",
+          $pathname: "/gallery",
+        },
+      })
+    ).toBeNull();
+
+    window.history.replaceState({}, "", "/gallery");
+    expect(
+      filterPostHogBeforeSend({
+        event: "$exception",
+        properties: {
+          token: TEST_KEY,
+          $pathname: "/auth/callback",
+          $exception_message: "auth boom",
+        },
+      })
+    ).toBeNull();
+
+    expect(
+      filterPostHogBeforeSend({
+        event: "$exception",
+        properties: {
+          token: TEST_KEY,
+          $current_url: "https://storyssummit.net/register?waitlist=true",
+          $exception_message: "youth form boom",
+        },
+      })
+    ).toBeNull();
+
+    expect(
+      filterPostHogBeforeSend({
+        event: "$exception",
+        properties: {
+          token: TEST_KEY,
+          $pathname: "/sponsors/checkout",
+          $exception_message: "stripe boom",
+        },
+      })
+    ).toBeNull();
+
+    expect(
+      filterPostHogBeforeSend({
+        event: "$exception",
+        properties: {
+          token: TEST_KEY,
+          $current_url:
+            "https://storyssummit.net/sponsors/success?payment_intent=pi_x",
+          $exception_message: "success boom",
+        },
+      })
+    ).toBeNull();
+  });
+
+  it("before_send keeps public-route $exception events, preserves token, and deep-scrubs PII/Stripe", async () => {
+    const { filterPostHogBeforeSend } = await import("@/lib/posthog");
+
+    window.history.replaceState({}, "", "/gallery");
+    const dirtyFrameUrl =
+      "https://storyssummit.net/_next/static/chunks/app.js?payment_intent=pi_abc&payment_intent_client_secret=pi_abc_secret#x";
+    const cleaned = filterPostHogBeforeSend({
+      event: "$exception",
+      properties: {
+        token: TEST_KEY,
+        distinct_id: "anon-1",
+        email: "guardian@example.com",
+        phone: "555-0199",
+        name: "Jordan Youth",
+        dob: "2013-04-12",
+        address: "1 Main St",
+        message: "please call guardian",
+        notes: "medical note",
+        $current_url:
+          "https://storyssummit.net/gallery?utm=1&payment_intent=pi_leak",
+        $referrer: "https://storyssummit.net/?email=parent@example.com",
+        $session_entry_url:
+          "https://storyssummit.net/sponsors?payment_intent_client_secret=sec",
+        $session_entry_referrer:
+          "https://storyssummit.net/privacy?phone=555-0100#top",
+        $pathname: "/gallery",
+        $exception_message:
+          "Failed fetch for parent@example.com phone 555-0199 at https://storyssummit.net/api/x?payment_intent=pi_msg",
+        $exception_list: [
+          {
+            type: "TypeError",
+            value:
+              "Cannot read props of parent@example.com (555-0100) https://storyssummit.net/book?payment_intent=pi_val",
+            stacktrace: {
+              type: "raw",
+              frames: [
+                {
+                  filename: dirtyFrameUrl,
+                  abs_path:
+                    "/_next/static/chunks/app.js?payment_intent=pi_frame#y",
+                  url: "https://storyssummit.net/gallery?email=kid@example.com",
+                  function: "renderGallery",
+                  lineno: 42,
+                  colno: 7,
+                },
+              ],
+            },
+          },
+        ],
+        $heatmap_data: {
+          "https://storyssummit.net/gallery?utm=keep": [
+            { x: 1, y: 2, type: "click" },
+          ],
+          "https://storyssummit.net/sponsors/success?payment_intent=pi_heat": [
+            { x: 3, y: 4, type: "move" },
+          ],
+        },
+      },
+    });
+
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.event).toBe("$exception");
+    expect(cleaned?.properties?.token).toBe(TEST_KEY);
+    expect(cleaned?.properties?.distinct_id).toBe("anon-1");
+    expect(cleaned?.properties?.$pathname).toBe("/gallery");
+    expect(cleaned?.properties?.$current_url).toBe(
+      "https://storyssummit.net/gallery"
+    );
+    expect(cleaned?.properties?.$referrer).toBe("https://storyssummit.net/");
+    expect(cleaned?.properties?.$session_entry_url).toBe(
+      "https://storyssummit.net/sponsors"
+    );
+    expect(cleaned?.properties?.$session_entry_referrer).toBe(
+      "https://storyssummit.net/privacy"
+    );
+
+    // Youth / guardian PII property keys must be gone.
+    expect(cleaned?.properties).not.toHaveProperty("email");
+    expect(cleaned?.properties).not.toHaveProperty("phone");
+    expect(cleaned?.properties).not.toHaveProperty("name");
+    expect(cleaned?.properties).not.toHaveProperty("dob");
+    expect(cleaned?.properties).not.toHaveProperty("address");
+    expect(cleaned?.properties).not.toHaveProperty("message");
+    expect(cleaned?.properties).not.toHaveProperty("notes");
+
+    expect(cleaned?.properties?.$heatmap_data).toEqual({
+      "https://storyssummit.net/gallery": [{ x: 1, y: 2, type: "click" }],
+    });
+
+    const serialized = JSON.stringify(cleaned);
+    expect(serialized).not.toContain("parent@example.com");
+    expect(serialized).not.toContain("guardian@example.com");
+    expect(serialized).not.toContain("kid@example.com");
+    expect(serialized).not.toContain("555-0199");
+    expect(serialized).not.toContain("555-0100");
+    expect(serialized).not.toContain("payment_intent=pi_");
+    expect(serialized).not.toContain("payment_intent_client_secret=");
+    expect(serialized).not.toContain("pi_leak");
+    expect(serialized).not.toContain("pi_abc_secret");
+    expect(serialized).not.toContain("pi_msg");
+    expect(serialized).not.toContain("pi_val");
+    expect(serialized).not.toContain("pi_frame");
+    expect(serialized).not.toContain("pi_heat");
+    expect(serialized).not.toContain("Jordan Youth");
+    expect(serialized).not.toContain("2013-04-12");
+    expect(serialized).not.toContain("medical note");
+
+    // Token must survive scrubbing for posthog-js ingest.
+    expect(serialized).toContain(`"token":"${TEST_KEY}"`);
+
+    const exceptionList = cleaned?.properties?.$exception_list as Array<{
+      value: string;
+      stacktrace: { frames: Array<Record<string, unknown>> };
+    }>;
+    expect(exceptionList[0].value).toContain("[REDACTED_EMAIL]");
+    expect(exceptionList[0].value).toContain("[REDACTED_PHONE]");
+    expect(exceptionList[0].stacktrace.frames[0].filename).toBe(
+      "https://storyssummit.net/_next/static/chunks/app.js"
+    );
+    expect(exceptionList[0].stacktrace.frames[0].abs_path).toBe(
+      "/_next/static/chunks/app.js"
+    );
+    expect(exceptionList[0].stacktrace.frames[0].url).toBe(
+      "https://storyssummit.net/gallery"
+    );
+    expect(cleaned?.properties?.$exception_message).toContain(
+      "[REDACTED_EMAIL]"
+    );
+    expect(cleaned?.properties?.$exception_message).toContain(
+      "[REDACTED_PHONE]"
+    );
+  });
+
+  it("init still no-ops when NEXT_PUBLIC_POSTHOG_KEY is unset (capture_exceptions gated)", async () => {
+    delete process.env.NEXT_PUBLIC_POSTHOG_KEY;
+    const { initPostHog } = await import("@/lib/posthog");
+    expect(initPostHog("/gallery")).toBe(false);
+    expect(window.posthog).toBeUndefined();
+    expect(
+      document.querySelectorAll("script[data-storysummit-posthog]")
+    ).toHaveLength(0);
   });
 });
