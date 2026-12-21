@@ -15,9 +15,9 @@ const focuses = [
       "Character, faith, and how to carry yourself on and off the field",
   },
   {
-    title: "Mentorship",
+    title: "Formats",
     detail:
-      "A resource athletes can reach out to for the rest of their lives",
+      "In-person in the Lanett, AL area · Virtual Zoom film review · Travel to your location",
   },
 ];
 

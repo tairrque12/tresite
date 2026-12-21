@@ -11,32 +11,24 @@ const PERSONAS: {
   label: string;
   title: string;
   body: string;
-  linkHref: string;
-  linkLabel: string;
 }[] = [
   {
     id: "parent",
     label: "Parent",
     title: "Give your athlete the edge",
     body: "D1-level coaching, character development, and mentorship from Clifford Story III — Tuskegee University athlete and 4x Lanett HS record holder. More than drills: faith, discipline, and life skills.",
-    linkHref: "/#waitlist",
-    linkLabel: "Join the Next Summit waitlist",
   },
   {
     id: "athlete",
     label: "Athlete",
     title: "Train like you mean it",
     body: "Footwork, throwing mechanics, route running — coached by someone who's been where you want to go. Walk away sharper, stronger, and ready for the next level.",
-    linkHref: "/book",
-    linkLabel: "Book a 1-on-1 consultation",
   },
   {
     id: "sponsor",
     label: "Sponsor",
     title: "Invest in the next generation",
     body: "Partner with a camp that's shaping young athletes across the Southeast. Get visibility with families who value excellence, faith, and community.",
-    linkHref: "/sponsors",
-    linkLabel: "See sponsorship levels",
   },
 ];
 
@@ -139,9 +131,6 @@ export function HeroSection() {
               >
                 <h2>{activePersona.title}</h2>
                 <p>{activePersona.body}</p>
-                <Link className="home-persona-link" href={activePersona.linkHref}>
-                  {activePersona.linkLabel}
-                </Link>
               </div>
             </div>
 

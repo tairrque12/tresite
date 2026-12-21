@@ -57,13 +57,17 @@ describe("HeroSection", () => {
     ).toBeInTheDocument();
   });
 
-  it("switches persona panels on tab click and exposes persona links", async () => {
+  it("switches persona panels on tab click without duplicate panel CTAs", async () => {
     const user = userEvent.setup();
     render(<HeroSection />);
 
+    // Single primary waitlist CTA — no underlined panel link above it
     expect(
-      screen.getByRole("link", { name: /join the next summit waitlist/i })
-    ).toHaveAttribute("href", "/#waitlist");
+      screen.getAllByRole("link", { name: /join next summit waitlist/i })
+    ).toHaveLength(1);
+    expect(
+      screen.queryByRole("link", { name: /join the next summit waitlist/i })
+    ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /athlete/i }));
     expect(screen.getByRole("tab", { name: /athlete/i })).toHaveAttribute(
@@ -72,8 +76,8 @@ describe("HeroSection", () => {
     );
     expect(screen.getByText(/train like you mean it/i)).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /book a 1-on-1 consultation/i })
-    ).toHaveAttribute("href", "/book");
+      screen.queryByRole("link", { name: /book a 1-on-1 consultation/i })
+    ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /sponsor/i }));
     expect(screen.getByRole("tab", { name: /sponsor/i })).toHaveAttribute(
@@ -84,8 +88,8 @@ describe("HeroSection", () => {
       screen.getByText(/invest in the next generation/i)
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /see sponsorship levels/i })
-    ).toHaveAttribute("href", "/sponsors");
+      screen.queryByRole("link", { name: /see sponsorship levels/i })
+    ).not.toBeInTheDocument();
   });
 
   it("supports arrow-key navigation across persona tabs", async () => {

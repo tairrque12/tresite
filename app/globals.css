@@ -730,18 +730,6 @@ img {
   color: var(--ss-muted);
 }
 
-.home-persona-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin-top: 8px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ss-emerald);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 .home-hero-actions {
   margin-top: 16px;
   display: flex;
@@ -772,7 +760,8 @@ img {
 
 @media (min-width: 900px) {
   .home-hero {
-    padding: 64px 0 80px;
+    /* Tightened so the primary waitlist CTA clears the 1440×900 fold */
+    padding: 40px 0 64px;
   }
 
   .home-hero-grid {

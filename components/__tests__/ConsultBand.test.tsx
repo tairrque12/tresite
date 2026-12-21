@@ -13,11 +13,16 @@ describe("ConsultBand", () => {
     ).toHaveAttribute("href", "/book");
   });
 
-  it("renders the four focus items", () => {
+  it("renders the four focus items including Formats", () => {
     render(<ConsultBand />);
     expect(screen.getByText(/qb development/i)).toBeInTheDocument();
     expect(screen.getByText(/^wr training$/i)).toBeInTheDocument();
     expect(screen.getByText(/leadership & life/i)).toBeInTheDocument();
-    expect(screen.getByText(/mentorship/i)).toBeInTheDocument();
+    expect(screen.getByText(/^formats$/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /in-person in the lanett, al area · virtual zoom film review · travel to your location/i
+      )
+    ).toBeInTheDocument();
   });
 });
