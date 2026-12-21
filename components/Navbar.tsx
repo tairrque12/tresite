@@ -1,126 +1,125 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Menu, X, Lock } from "lucide-react";
+import { usePathname } from "next/navigation";
+
+const NAV_LINKS = [
+  { href: "/#about", label: "About", match: "about" },
+  { href: "/gallery", label: "Gallery", match: "gallery" },
+  { href: "/sponsors", label: "Sponsors", match: "sponsors" },
+  { href: "/book", label: "Book", match: "book" },
+] as const;
+
+function isActive(pathname: string, match: string) {
+  if (match === "about") return pathname === "/";
+  return pathname === `/${match}` || pathname.startsWith(`/${match}/`);
+}
 
 export function Navbar() {
+  const pathname = usePathname() ?? "/";
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
+  useEffect(() => {
+    setIsMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isMenuOpen]);
+
   return (
-    <nav
-      aria-label="Main navigation"
-      className="fixed top-0 z-50 w-full h-14 bg-black border-b border-[#1e6b3a]"
-    >
-      <div className="h-full px-4 md:px-8 flex items-center justify-between">
-        <Link href="/" className="flex items-center">
+    <header className="site-header">
+      <div className="ss-wrap nav">
+        <Link href="/" className="brand" aria-label="Story's Signal Caller Summit home">
           <Image
-            src="/images/logo.png"
-            alt="Story's Signal Caller Summit"
-            width={44}
-            height={44}
-            className="h-11 w-auto"
+            src="/images/logo-trim.png"
+            alt="Story's Signal Caller Summit logo"
+            width={46}
+            height={48}
+            className="h-auto w-10 md:w-[46px]"
             priority
           />
+          <span className="brand-text">
+            Story&apos;s Signal Caller
+            <small>Summit · Lanett, AL</small>
+          </span>
         </Link>
 
-        <div className="hidden md:flex items-center gap-8">
-          <Link
-            href="/#about"
-            className="font-display text-[16px] tracking-widest text-gray-400 hover:text-white transition-colors"
-          >
-            ABOUT
-          </Link>
-          <Link
-            href="/sponsors"
-            className="font-display text-[16px] tracking-widest text-gray-400 hover:text-white transition-colors"
-          >
-            SPONSORS
-          </Link>
-          <Link
-            href="/gallery"
-            className="font-display text-[16px] tracking-widest text-gray-400 hover:text-white transition-colors"
-          >
-            GALLERY
-          </Link>
-          <Link
-            href="/admin"
-            className="p-2 text-gray-600 hover:text-[#2d8a4e] transition-colors"
-            title="Admin Portal"
-          >
-            <Lock className="w-4 h-4" aria-hidden="true" />
-          </Link>
-        </div>
+        <nav className="nav-links" aria-label="Primary">
+          {NAV_LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-current={isActive(pathname, link.match) ? "page" : undefined}
+            >
+              {link.label}
+            </Link>
+          ))}
+        </nav>
 
-        <button
-          className="md:hidden p-2 text-white"
-          aria-label="Open menu"
-          onClick={() => setIsMenuOpen(true)}
-        >
-          <Menu className="w-6 h-6" aria-hidden="true" />
-        </button>
+        <div className="nav-actions">
+          <Link
+            href="/#waitlist"
+            className="ss-btn ss-btn-primary ss-btn-sm nav-cta-desktop"
+          >
+            Join Waitlist
+          </Link>
+          <Link
+            href="/#waitlist"
+            className="ss-btn ss-btn-primary ss-btn-sm nav-cta-mobile"
+            onClick={() => setIsMenuOpen(false)}
+          >
+            Join Waitlist
+          </Link>
+          <button
+            type="button"
+            className="menu-btn"
+            aria-label="Open menu"
+            aria-expanded={isMenuOpen}
+            aria-controls="mobile-drawer"
+            onClick={() => setIsMenuOpen((open) => !open)}
+          >
+            <i aria-hidden="true" />
+            <i aria-hidden="true" />
+            <i aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
-      {isMenuOpen && (
-        <div
-          data-testid="mobile-menu"
-          className="md:hidden fixed inset-0 bg-black z-50 flex flex-col"
+      <div
+        id="mobile-drawer"
+        className="drawer"
+        data-testid="mobile-menu"
+        data-open={isMenuOpen}
+        hidden={!isMenuOpen}
+      >
+        {NAV_LINKS.map((link) => (
+          <Link
+            key={link.href}
+            href={link.href}
+            className="drawer-link"
+            data-testid={`mobile-${link.match}`}
+            aria-current={isActive(pathname, link.match) ? "page" : undefined}
+            onClick={() => setIsMenuOpen(false)}
+          >
+            {link.label}
+          </Link>
+        ))}
+        <Link
+          href="/#waitlist"
+          className="ss-btn ss-btn-primary"
+          onClick={() => setIsMenuOpen(false)}
         >
-          <div className="flex justify-end p-4">
-            <button
-              className="p-2 text-white"
-              aria-label="Close menu"
-              onClick={() => setIsMenuOpen(false)}
-            >
-              <X className="w-8 h-8" aria-hidden="true" />
-            </button>
-          </div>
-
-          <div className="flex-1 flex flex-col items-center justify-center gap-8">
-            <Link
-              href="/#about"
-              data-testid="mobile-about"
-              className="font-display text-[48px] text-white tracking-wider hover:text-[#1e6b3a] transition-colors"
-              onClick={() => setIsMenuOpen(false)}
-            >
-              ABOUT
-            </Link>
-            <Link
-              href="/sponsors"
-              data-testid="mobile-sponsors"
-              className="font-display text-[48px] text-white tracking-wider hover:text-[#1e6b3a] transition-colors"
-              onClick={() => setIsMenuOpen(false)}
-            >
-              SPONSORS
-            </Link>
-            <Link
-              href="/gallery"
-              data-testid="mobile-gallery"
-              className="font-display text-[48px] text-white tracking-wider hover:text-[#1e6b3a] transition-colors"
-              onClick={() => setIsMenuOpen(false)}
-            >
-              GALLERY
-            </Link>
-            <Link
-              href="/book"
-              data-testid="mobile-book"
-              className="font-display text-[48px] text-white tracking-wider hover:text-[#1e6b3a] transition-colors"
-              onClick={() => setIsMenuOpen(false)}
-            >
-              BOOK CLIFFORD
-            </Link>
-            <Link
-              href="/admin"
-              className="mt-4 flex items-center gap-2 text-gray-600 hover:text-[#2d8a4e] transition-colors"
-              onClick={() => setIsMenuOpen(false)}
-            >
-              <Lock className="w-4 h-4" aria-hidden="true" />
-              <span className="font-display text-[14px] tracking-widest">ADMIN</span>
-            </Link>
-          </div>
-        </div>
-      )}
-    </nav>
+          Join Waitlist
+        </Link>
+      </div>
+    </header>
   );
 }

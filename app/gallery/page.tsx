@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Navbar } from "@/components/Navbar";
 
 const photos = [
   {
@@ -129,11 +128,9 @@ const photoAlbums2026 = [
 
 export default function GalleryPage() {
   return (
-    <div className="min-h-screen bg-black">
-      <Navbar />
-
+    <div className="min-h-screen bg-obsidian">
       {/* 2026 Photo Albums Section */}
-      <section className="pt-14 py-16 px-6 md:px-16 border-b border-white/10">
+      <section className="py-16 px-6 md:px-16 border-b border-white/10">
         <h1
           className="font-display text-white mb-2"
           style={{ fontSize: "clamp(48px, 8vw, 96px)" }}

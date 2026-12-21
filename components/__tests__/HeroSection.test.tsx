@@ -34,7 +34,7 @@ describe("HeroSection", () => {
     expect(screen.getByText(/be the first to know/i)).toBeInTheDocument();
     const waitlistLinks = screen.getAllByRole("link", { name: /join waitlist/i });
     expect(waitlistLinks.length).toBeGreaterThan(0);
-    expect(waitlistLinks[0]).toHaveAttribute("href", "/register?waitlist=true");
+    expect(waitlistLinks[0]).toHaveAttribute("href", "/#waitlist");
   });
 
   it("renders info strip with waitlist message", () => {
@@ -43,11 +43,16 @@ describe("HeroSection", () => {
     expect(screen.getByText("BE FIRST TO KNOW ABOUT THE NEXT SUMMIT")).toBeInTheDocument();
   });
 
-  it('renders "Join Waitlist" CTA with href="/register?waitlist=true"', () => {
+  it('renders "Join Waitlist" CTA with href="/#waitlist"', () => {
     render(<HeroSection />);
     const waitlistButtons = screen.getAllByRole("link", { name: /join waitlist/i });
     expect(waitlistButtons.length).toBeGreaterThan(0);
-    expect(waitlistButtons[0]).toHaveAttribute("href", "/register?waitlist=true");
+    expect(waitlistButtons[0]).toHaveAttribute("href", "/#waitlist");
+  });
+
+  it("exposes #waitlist anchor for redirects", () => {
+    const { container } = render(<HeroSection />);
+    expect(container.querySelector("#waitlist")).toBeInTheDocument();
   });
 
   it("renders Sweet Feet Academy partner text", () => {

@@ -1,20 +1,9 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
-import { Bebas_Neue } from "next/font/google";
+import { Bebas_Neue, Plus_Jakarta_Sans } from "next/font/google";
 import { PostHogAnalytics } from "@/components/PostHogAnalytics";
-import { PrivacyFooterLink } from "@/components/PrivacyFooterLink";
+import { SiteChrome } from "@/components/SiteChrome";
 import "./globals.css";
 
-const geistSans = localFont({
-  src: "./fonts/GeistVF.woff",
-  variable: "--font-geist-sans",
-  weight: "100 900",
-});
-const geistMono = localFont({
-  src: "./fonts/GeistMonoVF.woff",
-  variable: "--font-geist-mono",
-  weight: "100 900",
-});
 const bebasNeue = Bebas_Neue({
   weight: "400",
   subsets: ["latin"],
@@ -22,18 +11,51 @@ const bebasNeue = Bebas_Neue({
   display: "swap",
 });
 
+const plusJakarta = Plus_Jakarta_Sans({
+  weight: ["400", "500", "600", "700"],
+  subsets: ["latin"],
+  variable: "--font-plus-jakarta",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Story's Signal Caller Summit",
-  description: "Developing Quarterbacks. Building Leaders. Inspiring Excellence.",
+  metadataBase: new URL("https://www.storyssummit.net"),
+  title: {
+    default: "Story's Signal Caller Summit",
+    template: "%s | Story's Signal Caller Summit",
+  },
+  description:
+    "Developing Quarterbacks. Building Leaders. Inspiring Excellence. Next Summit waitlist open — Lanett, AL.",
+  alternates: {
+    canonical: "/",
+  },
   icons: {
     icon: "/favicon.ico",
     apple: "/apple-touch-icon.png",
   },
   openGraph: {
     title: "Story's Signal Caller Summit",
-    description: "Developing Quarterbacks. Building Leaders. Inspiring Excellence.",
-    url: "https://storyssummit.net",
+    description:
+      "Developing Quarterbacks. Building Leaders. Inspiring Excellence. Next Summit waitlist open — Lanett, AL.",
+    url: "https://www.storyssummit.net",
     siteName: "Story's Signal Caller Summit",
+    locale: "en_US",
+    type: "website",
+    images: [
+      {
+        url: "/images/og-summit.jpg",
+        width: 2000,
+        height: 1333,
+        alt: "Story's Signal Caller Summit group photo",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Story's Signal Caller Summit",
+    description:
+      "Developing Quarterbacks. Building Leaders. Inspiring Excellence. Next Summit waitlist open — Lanett, AL.",
+    images: ["/images/og-summit.jpg"],
   },
 };
 
@@ -45,10 +67,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${bebasNeue.variable} antialiased`}
+        className={`${bebasNeue.variable} ${plusJakarta.variable} antialiased`}
       >
-        {children}
-        <PrivacyFooterLink />
+        <SiteChrome>{children}</SiteChrome>
         <PostHogAnalytics />
       </body>
     </html>

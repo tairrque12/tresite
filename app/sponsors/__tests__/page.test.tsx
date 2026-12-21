@@ -3,8 +3,15 @@ import { render, screen } from "@testing-library/react";
 import SponsorsPage from "../page";
 import SuccessPage from "../success/page";
 
+vi.mock("canvas-confetti", () => ({
+  default: vi.fn(),
+}));
+
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams("tier=gold"),
+  useSearchParams: () =>
+    new URLSearchParams(
+      "tier=gold&payment_intent=pi_test&redirect_status=succeeded"
+    ),
 }));
 
 describe("SponsorsPage", () => {
@@ -14,10 +21,11 @@ describe("SponsorsPage", () => {
     expect(screen.getByText("NEXT GENERATION")).toBeInTheDocument();
   });
 
-  it("renders deadline countdown element", () => {
+  it("does not render expired July 1 countdown or deadline banner", () => {
     render(<SponsorsPage />);
-    const countdowns = screen.getAllByTestId("sponsor-countdown");
-    expect(countdowns.length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("sponsor-countdown")).not.toBeInTheDocument();
+    expect(screen.queryByText(/july 1/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/until sponsor deadline/i)).not.toBeInTheDocument();
   });
 
   it("renders all 5 tier cards", () => {
@@ -82,21 +90,14 @@ describe("SponsorsPage", () => {
     ).toBeInTheDocument();
   });
 
-  it('deadline strip renders "JULY 1ST DEADLINE"', () => {
-    render(<SponsorsPage />);
-    const deadlineElements = screen.getAllByText(/JULY 1ST DEADLINE/i);
-    expect(deadlineElements.length).toBeGreaterThan(0);
-  });
-
-  it('empty Platinum slots show "YOUR BRAND HERE"', () => {
-    render(<SponsorsPage />);
-    const emptySlots = screen.getAllByText("YOUR BRAND HERE");
-    expect(emptySlots.length).toBeGreaterThanOrEqual(4);
-  });
-
   it('in-kind section renders "DIFFERENT IDEA?"', () => {
     render(<SponsorsPage />);
     expect(screen.getByText("DIFFERENT IDEA?")).toBeInTheDocument();
+  });
+
+  it("exposes #partner anchor for next-summit partner CTA", () => {
+    const { container } = render(<SponsorsPage />);
+    expect(container.querySelector("#partner")).toBeInTheDocument();
   });
 });
 
