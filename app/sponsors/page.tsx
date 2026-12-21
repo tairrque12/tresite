@@ -1,15 +1,25 @@
-"use client";
-
-import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
+import { SponsorInquiryForm } from "@/components/SponsorInquiryForm";
 
-const tiers = [
+type SponsorTier = {
+  id: string;
+  name: string;
+  subtitle: string;
+  price: number;
+  badge?: string;
+  featured?: boolean;
+  benefits: string[];
+};
+
+const tiers: SponsorTier[] = [
   {
     id: "platinum",
-    name: "PLATINUM",
-    subtitle: "THE MVP SPONSOR",
+    name: "Platinum",
+    subtitle: "The MVP Sponsor",
     price: 250,
-    badge: "LIMITED TO 5",
+    badge: "Limited to 5",
+    featured: true,
     benefits: [
       "Business logo featured on official Summit T-shirts",
       "Premier logo placement on all event marketing materials",
@@ -22,8 +32,8 @@ const tiers = [
   },
   {
     id: "gold",
-    name: "GOLD",
-    subtitle: "THE LEADERSHIP SPONSOR",
+    name: "Gold",
+    subtitle: "The Leadership Sponsor",
     price: 150,
     benefits: [
       "Logo displayed on event signage",
@@ -35,8 +45,8 @@ const tiers = [
   },
   {
     id: "silver",
-    name: "SILVER",
-    subtitle: "THE TEAM BUILDER SPONSOR",
+    name: "Silver",
+    subtitle: "The Team Builder Sponsor",
     price: 100,
     benefits: [
       "Business name displayed on event signage",
@@ -47,8 +57,8 @@ const tiers = [
   },
   {
     id: "bronze",
-    name: "BRONZE",
-    subtitle: "THE FUTURE SPONSOR",
+    name: "Bronze",
+    subtitle: "The Future Sponsor",
     price: 50,
     benefits: [
       "Name listed on sponsor board",
@@ -58,8 +68,8 @@ const tiers = [
   },
   {
     id: "friend",
-    name: "FRIEND",
-    subtitle: "COMMUNITY SUPPORTER",
+    name: "Friend",
+    subtitle: "Community Supporter",
     price: 25,
     benefits: [
       "Name listed on sponsor board",
@@ -68,252 +78,214 @@ const tiers = [
   },
 ];
 
-function TierCard({ tier }: { tier: (typeof tiers)[0] }) {
-  return (
-    <div
-      data-testid={`tier-${tier.id}`}
-      className="flex border-b border-[#1e6b3a]/20"
-    >
-      <div className="w-2 bg-[#1e6b3a]" />
-      <div className="flex-1 flex flex-col md:flex-row">
-        <div className="w-full md:w-1/3 p-8 border-b md:border-b-0 md:border-r border-[#1e6b3a]/20">
-          {tier.badge && (
-            <span className="inline-block bg-[#1e6b3a] text-white font-display text-xs tracking-widest px-3 py-1 mb-4">
-              {tier.badge}
-            </span>
-          )}
-          <h3
-            className="font-display text-white leading-none"
-            style={{ fontSize: "clamp(36px, 5vw, 64px)" }}
-          >
-            {tier.name}
-          </h3>
-          <p className="text-[#2d8a4e] text-xs font-body uppercase tracking-widest mt-1">
-            {tier.subtitle}
-          </p>
-          <div className="mt-4 flex items-baseline">
-            <span
-              className="font-display text-white leading-none"
-              style={{ fontSize: "clamp(48px, 7vw, 80px)" }}
-            >
-              ${tier.price}
-            </span>
-            <span className="text-[#2d8a4e] text-2xl font-display">.00</span>
-          </div>
-        </div>
-
-        <div className="w-full md:w-2/3 p-8">
-          <div className="space-y-0">
-            {tier.benefits.map((benefit) => (
-              <div
-                key={benefit}
-                className="flex items-center gap-3 py-2 border-b border-[#111]"
-              >
-                <div className="w-0.5 h-4 bg-[#1e6b3a]" />
-                <span className="font-body text-gray-300 text-sm">{benefit}</span>
-              </div>
-            ))}
-          </div>
-
-          <Link
-            href={`/sponsors/checkout?tier=${tier.id}`}
-            data-testid={`cta-${tier.id}`}
-            className="block w-full mt-6 bg-[#1e6b3a] hover:bg-[#2d8a4e] text-white font-display tracking-wider py-4 text-center transition-colors"
-          >
-            BECOME A {tier.name} SPONSOR →
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ContactForm() {
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-
-    const formData = new FormData(e.currentTarget);
-    const data = {
-      name: formData.get("name"),
-      email: formData.get("email"),
-      message: formData.get("message"),
-    };
-
-    try {
-      await fetch("/api/sponsor-inquiry", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      setSubmitted(true);
-    } catch (error) {
-      console.error("Failed to submit:", error);
-    }
-
-    setIsSubmitting(false);
-  };
-
-  if (submitted) {
-    return (
-      <div className="text-center py-8">
-        <p className="font-display text-[#2d8a4e] text-2xl">MESSAGE SENT!</p>
-        <p className="font-body text-gray-400 mt-2">
-          Clifford Story, III will be in touch soon.
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <label
-          htmlFor="contact-name"
-          className="font-body text-xs text-gray-400 uppercase tracking-widest mb-1 block"
-        >
-          Name
-        </label>
-        <input
-          id="contact-name"
-          name="name"
-          type="text"
-          required
-          className="w-full bg-[#111] border border-[#1e6b3a]/30 focus:border-[#2d8a4e] focus:outline-none text-white px-4 py-3"
-        />
-      </div>
-      <div>
-        <label
-          htmlFor="contact-email"
-          className="font-body text-xs text-gray-400 uppercase tracking-widest mb-1 block"
-        >
-          Email
-        </label>
-        <input
-          id="contact-email"
-          name="email"
-          type="email"
-          required
-          className="w-full bg-[#111] border border-[#1e6b3a]/30 focus:border-[#2d8a4e] focus:outline-none text-white px-4 py-3"
-        />
-      </div>
-      <div>
-        <label
-          htmlFor="contact-message"
-          className="font-body text-xs text-gray-400 uppercase tracking-widest mb-1 block"
-        >
-          Message
-        </label>
-        <textarea
-          id="contact-message"
-          name="message"
-          rows={4}
-          required
-          className="w-full bg-[#111] border border-[#1e6b3a]/30 focus:border-[#2d8a4e] focus:outline-none text-white px-4 py-3 resize-none"
-        />
-      </div>
-      <button
-        type="submit"
-        disabled={isSubmitting}
-        className="w-full bg-[#1e6b3a] hover:bg-[#2d8a4e] disabled:opacity-50 text-white font-display tracking-wider py-4 transition-colors"
-      >
-        {isSubmitting ? "SENDING..." : "SEND MESSAGE →"}
-      </button>
-    </form>
-  );
-}
+const pillars = [
+  {
+    n: "01",
+    title: "Reach families who value excellence",
+    body: "Get visibility with families who value excellence, faith, and community.",
+  },
+  {
+    n: "02",
+    title: "Fund youth development",
+    body: "Your sponsorship directly funds youth development in Lanett, AL.",
+  },
+  {
+    n: "03",
+    title: "Be seen at the Summit",
+    body: "Logo, signage, social media, and ceremony recognition — depending on your level.",
+  },
+] as const;
 
 export default function SponsorsPage() {
   return (
-    <div className="min-h-screen bg-obsidian">
-      <section className="relative py-24 px-8 md:px-16 border-b border-[#1e6b3a]/30">
-        <div className="max-w-6xl">
-          <span className="font-display text-[#2d8a4e] tracking-widest text-sm">
-            NEXT SUMMIT PARTNERS
-          </span>
-
-          <h1
-            className="font-display text-white leading-none mt-4"
-            style={{ fontSize: "clamp(48px, 8vw, 96px)" }}
-          >
-            INVEST IN THE
-          </h1>
-          <span
-            className="block font-display text-[#1e6b3a] leading-none"
-            style={{ fontSize: "clamp(48px, 8vw, 96px)" }}
-          >
-            NEXT GENERATION
-          </span>
-
-          <p className="font-body text-gray-400 text-base max-w-lg mt-6">
-            Your sponsorship puts your brand in front of athletes, families, and
-            community members while directly funding youth development in
-            Lanett, AL.
-          </p>
+    <main id="top">
+      <section className="ss-page-hero">
+        <div className="ss-wrap sp-hero-grid">
+          <div>
+            <p className="ss-eyebrow">Sponsorship · Next Summit</p>
+            <h1 className="ss-display">
+              <span>Invest in the</span>{" "}
+              <span className="em">Next Generation</span>
+            </h1>
+            <p className="ss-lead">
+              Your sponsorship puts your brand in front of athletes, families,
+              and community members while directly funding youth development in
+              Lanett, AL.
+            </p>
+            <div className="sp-actions">
+              <a className="ss-btn ss-btn-primary" href="#levels">
+                See Sponsorship Levels →
+              </a>
+              <a className="ss-btn ss-btn-ghost" href="#inquiry">
+                Ask a Question
+              </a>
+            </div>
+            <p className="sp-meta">
+              <span>
+                Partnered with <b>Sweet Feet Academy</b>
+              </span>
+              <span>Lanett, AL</span>
+            </p>
+          </div>
+          <figure className="ss-photo-frame">
+            <Image
+              src="/images/web-tre-with-3-people.jpg"
+              alt="Clifford Story, III with two Summit participants wearing Story's Signal Caller Summit shirts"
+              width={1200}
+              height={800}
+              className="ss-photo-img"
+              priority
+            />
+            <figcaption className="ss-photo-tag">
+              Signal Caller Summit · Lanett, AL
+            </figcaption>
+          </figure>
         </div>
       </section>
 
-      <section className="pt-16 pb-8 px-8 md:px-16">
-        <h2
-          className="font-display text-white"
-          style={{ fontSize: "clamp(36px, 6vw, 72px)" }}
-        >
-          CHOOSE YOUR LEVEL
-        </h2>
-        <div className="w-20 h-px bg-[#1e6b3a] mt-4" />
-      </section>
-
-      <section className="max-w-6xl mx-auto">
-        {tiers.map((tier) => (
-          <TierCard key={tier.id} tier={tier} />
-        ))}
-      </section>
-
-      <section className="px-8 md:px-16 py-16">
-        <h2
-          className="font-display text-white"
-          style={{ fontSize: "clamp(32px, 5vw, 56px)" }}
-        >
-          CURRENT SPONSORS
-        </h2>
-        <div className="w-20 h-px bg-[#1e6b3a] mt-4 mb-8" />
-
-        <div className="flex flex-wrap gap-0">
-          <div className="relative w-[200px] h-[100px] border border-[#1e6b3a]/30 bg-[#111] flex items-center justify-center">
-            <span className="absolute top-2 right-2 bg-[#1e6b3a] text-white font-display text-[8px] tracking-widest px-2 py-0.5">
-              PARTNER
-            </span>
-            <span className="font-body text-white text-xs text-center">
-              SWEET FEET ACADEMY
-            </span>
+      <section
+        className="ss-section ss-section-char"
+        aria-labelledby="impact-h"
+      >
+        <div className="ss-wrap">
+          <div className="sp-sec-head">
+            <div>
+              <p className="ss-eyebrow">Why sponsor</p>
+              <h2 className="ss-display" id="impact-h">
+                Your brand.
+                <br />
+                Their future.
+              </h2>
+            </div>
+            <p>
+              Partner with a camp that&apos;s shaping young athletes across the
+              Southeast. Every level of support helps young quarterbacks and
+              wide receivers grow on and off the field.
+            </p>
+          </div>
+          <div className="sp-why">
+            {pillars.map((pillar) => (
+              <div key={pillar.n}>
+                <small>{pillar.n}</small>
+                <b>{pillar.title}</b>
+                <span>{pillar.body}</span>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
       <section
-        id="partner"
-        className="px-8 md:px-16 py-16 border-t border-[#1e6b3a]/20"
+        className="ss-section ss-section-obs"
+        id="levels"
+        aria-labelledby="levels-h"
       >
-        <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-[60%_40%] gap-12">
-          <div>
-            <h2
-              className="font-display text-white"
-              style={{ fontSize: "clamp(32px, 5vw, 56px)" }}
-            >
-              DIFFERENT IDEA?
+        <div className="ss-wrap">
+          <div className="sp-tiers-head">
+            <h2 className="ss-display" id="levels-h">
+              Choose your level
             </h2>
-            <p className="font-body text-gray-400 text-base max-w-md mt-4">
-              Want to donate equipment, meals, or something else? We&apos;re
-              open to it. Reach out directly and let&apos;s make it work.
-            </p>
+            <p className="ss-eyebrow">Five ways to partner</p>
           </div>
-
-          <ContactForm />
+          <div className="sp-tiers">
+            {tiers.map((tier) => (
+              <article
+                key={tier.id}
+                className={tier.featured ? "sp-tier top" : "sp-tier"}
+                data-testid={`tier-${tier.id}`}
+              >
+                {tier.badge ? <span className="badge">{tier.badge}</span> : null}
+                <h3>{tier.name}</h3>
+                <p className="tag">{tier.subtitle}</p>
+                <p className="price">
+                  ${tier.price}
+                  <small>.00</small>
+                </p>
+                <ul>
+                  {tier.benefits.map((benefit) => (
+                    <li key={benefit}>{benefit}</li>
+                  ))}
+                </ul>
+                <Link
+                  href={`/sponsors/checkout?tier=${tier.id}`}
+                  data-testid={`cta-${tier.id}`}
+                  className={
+                    tier.featured
+                      ? "ss-btn ss-btn-primary"
+                      : "ss-btn ss-btn-ghost"
+                  }
+                >
+                  Become a {tier.name} Sponsor
+                </Link>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
-    </div>
+
+      <section
+        className="ss-section ss-section-char"
+        id="partner"
+        aria-labelledby="partner-h"
+      >
+        <div className="ss-wrap">
+          <div className="sp-partner">
+            <div className="sp-spot" data-testid="sweet-feet-spotlight">
+              <small>Current partner</small>
+              <b>
+                Sweet Feet
+                <br />
+                Academy
+              </b>
+              <p>Proud partner of Story&apos;s Signal Caller Summit.</p>
+            </div>
+            <div>
+              <p className="ss-eyebrow">Partners</p>
+              <h2 className="ss-display" id="partner-h">
+                Become a Next-Summit Partner
+              </h2>
+              <p className="ss-lead">
+                Put your organization alongside Sweet Feet Academy at the next
+                Signal Caller Summit. Different idea? Want to donate equipment,
+                meals, or something else? We&apos;re open to it — reach out
+                directly and let&apos;s make it work.
+              </p>
+              <a className="ss-btn ss-btn-primary" href="#inquiry">
+                Partner for Next Summit →
+              </a>
+              <p className="alt">
+                Prefer email? Contact Tre to sponsor:{" "}
+                <a href="mailto:cliffstoryiii@gmail.com">
+                  cliffstoryiii@gmail.com
+                </a>
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        className="ss-section ss-section-obs"
+        id="inquiry"
+        aria-labelledby="inq-h"
+      >
+        <div className="ss-wrap sp-inq">
+          <div>
+            <p className="ss-eyebrow">Sponsor inquiry</p>
+            <h2 className="ss-display" id="inq-h">
+              Let&apos;s talk about
+              <br />
+              your sponsorship
+            </h2>
+            <p className="ss-lead">
+              Tell us about your business or organization and the level
+              you&apos;re considering. We&apos;ll follow up with next steps for
+              the Next Summit.
+            </p>
+          </div>
+          <SponsorInquiryForm />
+        </div>
+      </section>
+    </main>
   );
 }
