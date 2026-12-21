@@ -3,41 +3,33 @@ import { render, screen } from "@testing-library/react";
 import { WhatIsSection } from "../WhatIsSection";
 
 describe("WhatIsSection", () => {
-  it('section renders with id="what-is"', () => {
+  it('section renders with id="about"', () => {
     render(<WhatIsSection />);
-    expect(document.getElementById("what-is")).toBeInTheDocument();
+    expect(document.getElementById("about")).toBeInTheDocument();
   });
 
-  it('renders heading "WHAT IS" and "SIGNAL CALLER SUMMIT"', () => {
+  it('renders "More than just drills" heading', () => {
     render(<WhatIsSection />);
-    expect(screen.getByText("WHAT IS")).toBeInTheDocument();
-    expect(screen.getByText("SIGNAL CALLER SUMMIT")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /more than.*just drills/i })
+    ).toBeInTheDocument();
   });
 
-  it("renders QB Training track card", () => {
+  it("renders all four pillar cards", () => {
     render(<WhatIsSection />);
-    expect(screen.getByText("QB TRAINING")).toBeInTheDocument();
+    expect(screen.getByText("QB Training")).toBeInTheDocument();
+    expect(screen.getByText("WR Training")).toBeInTheDocument();
+    expect(screen.getByText("Leadership")).toBeInTheDocument();
+    expect(screen.getByText("Character")).toBeInTheDocument();
+    expect(screen.getAllByTestId("track-card")).toHaveLength(4);
   });
 
-  it("renders WR Training track card", () => {
+  it("renders numbered Bebas numerals 01–04", () => {
     render(<WhatIsSection />);
-    expect(screen.getByText("WR TRAINING")).toBeInTheDocument();
-  });
-
-  it("renders Leadership Sessions track card", () => {
-    render(<WhatIsSection />);
-    expect(screen.getByText("LEADERSHIP")).toBeInTheDocument();
-  });
-
-  it("renders Character Building track card", () => {
-    render(<WhatIsSection />);
-    expect(screen.getByText("CHARACTER")).toBeInTheDocument();
-  });
-
-  it("renders exactly 4 track cards (data-testid='track-card')", () => {
-    render(<WhatIsSection />);
-    const trackCards = screen.getAllByTestId("track-card");
-    expect(trackCards).toHaveLength(4);
+    expect(screen.getByText("01")).toBeInTheDocument();
+    expect(screen.getByText("02")).toBeInTheDocument();
+    expect(screen.getByText("03")).toBeInTheDocument();
+    expect(screen.getByText("04")).toBeInTheDocument();
   });
 
   it("renders intro paragraph about the summit", () => {
@@ -45,14 +37,7 @@ describe("WhatIsSection", () => {
     expect(screen.getByText(/one-day intensive/i)).toBeInTheDocument();
   });
 
-  it('renders "Join Waitlist" CTA with href="/#waitlist"', () => {
-    render(<WhatIsSection />);
-    const waitlistLink = screen.getByRole("link", { name: /join waitlist/i });
-    expect(waitlistLink).toBeInTheDocument();
-    expect(waitlistLink).toHaveAttribute("href", "/#waitlist");
-  });
-
-  it("renders description text for each track", () => {
+  it("renders description text for each pillar", () => {
     render(<WhatIsSection />);
     expect(screen.getByText(/footwork, throwing mechanics/i)).toBeInTheDocument();
     expect(screen.getByText(/route running, catching/i)).toBeInTheDocument();

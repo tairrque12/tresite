@@ -1,14 +1,19 @@
 import { HeroSection } from "@/components/HeroSection";
-import { AboutSection } from "@/components/AboutSection";
+import { WaitlistSection } from "@/components/WaitlistSection";
 import { WhatIsSection } from "@/components/WhatIsSection";
+import { AboutSection } from "@/components/AboutSection";
+import { ConsultBand } from "@/components/ConsultBand";
+import { SponsorPreview } from "@/components/SponsorPreview";
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-obsidian">
+    <main id="top">
       <HeroSection />
-      <AboutSection />
+      <WaitlistSection />
       <WhatIsSection />
-      <div id="sponsors" />
-    </div>
+      <AboutSection />
+      <ConsultBand />
+      <SponsorPreview />
+    </main>
   );
 }

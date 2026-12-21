@@ -46,7 +46,7 @@ export function Navbar() {
             className="h-auto w-10 md:w-[46px]"
             priority
           />
-          <span className="brand-text">
+          <span className="brand-text whitespace-nowrap">
             Story&apos;s Signal Caller
             <small>Summit · Lanett, AL</small>
           </span>
@@ -65,22 +65,16 @@ export function Navbar() {
         </nav>
 
         <div className="nav-actions">
+          {/* Desktop-only header CTA; mobile uses the drawer Join Waitlist button */}
           <Link
             href="/#waitlist"
-            className="ss-btn ss-btn-primary ss-btn-sm nav-cta-desktop"
-          >
-            Join Waitlist
-          </Link>
-          <Link
-            href="/#waitlist"
-            className="ss-btn ss-btn-primary ss-btn-sm nav-cta-mobile"
-            onClick={() => setIsMenuOpen(false)}
+            className="ss-btn ss-btn-primary ss-btn-sm nav-cta-desktop hidden md:inline-flex"
           >
             Join Waitlist
           </Link>
           <button
             type="button"
-            className="menu-btn"
+            className="menu-btn shrink-0"
             aria-label="Open menu"
             aria-expanded={isMenuOpen}
             aria-controls="mobile-drawer"

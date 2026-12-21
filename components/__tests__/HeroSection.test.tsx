@@ -1,64 +1,111 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HeroSection } from "../HeroSection";
 
 describe("HeroSection", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-07-01T10:00:00-05:00"));
+  it("renders a visible monumental h1 for Story's Signal Caller Summit", () => {
+    render(<HeroSection />);
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: /story.?s.*signal caller.*summit/i,
+    });
+    expect(heading).toBeInTheDocument();
+    expect(heading).not.toHaveStyle({ opacity: "0" });
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
+  it("renders the waitlist eyebrow and primary CTA", () => {
+    render(<HeroSection />);
+    expect(screen.getByText(/next summit · waitlist open/i)).toBeInTheDocument();
+    const cta = screen.getByRole("link", {
+      name: /join next summit waitlist/i,
+    });
+    expect(cta).toHaveAttribute("href", "/#waitlist");
   });
 
-  it("renders background image", () => {
+  it("renders the real camp group photo with caption", () => {
     render(<HeroSection />);
     expect(
-      screen.getByAltText(/group photo background/i)
+      screen.getByAltText(
+        /athletes, coaches, and families gathered on the field/i
+      )
     ).toBeInTheDocument();
-  });
-
-  it("renders massive typography with STORY'S, SIGNAL, CALLER, SUMMIT", () => {
-    render(<HeroSection />);
-    expect(screen.getByText("STORY'S")).toBeInTheDocument();
-    expect(screen.getByText("SIGNAL")).toBeInTheDocument();
-    expect(screen.getByText("CALLER")).toBeInTheDocument();
-    expect(screen.getByText("SUMMIT")).toBeInTheDocument();
-  });
-
-  it("renders next summit CTA with waitlist link", () => {
-    render(<HeroSection />);
-    expect(screen.getByTestId("next-summit-cta")).toBeInTheDocument();
-    expect(screen.getByText("SIGNAL CALLER SUMMIT 2026 COMPLETE")).toBeInTheDocument();
-    expect(screen.getByText(/be the first to know/i)).toBeInTheDocument();
-    const waitlistLinks = screen.getAllByRole("link", { name: /join waitlist/i });
-    expect(waitlistLinks.length).toBeGreaterThan(0);
-    expect(waitlistLinks[0]).toHaveAttribute("href", "/#waitlist");
-  });
-
-  it("renders info strip with waitlist message", () => {
-    render(<HeroSection />);
-    expect(screen.getByTestId("info-strip")).toBeInTheDocument();
-    expect(screen.getByText("BE FIRST TO KNOW ABOUT THE NEXT SUMMIT")).toBeInTheDocument();
-  });
-
-  it('renders "Join Waitlist" CTA with href="/#waitlist"', () => {
-    render(<HeroSection />);
-    const waitlistButtons = screen.getAllByRole("link", { name: /join waitlist/i });
-    expect(waitlistButtons.length).toBeGreaterThan(0);
-    expect(waitlistButtons[0]).toHaveAttribute("href", "/#waitlist");
-  });
-
-  it("exposes #waitlist anchor for redirects", () => {
-    const { container } = render(<HeroSection />);
-    expect(container.querySelector("#waitlist")).toBeInTheDocument();
+    expect(
+      screen.getByText(/signal caller summit · lanett, al/i)
+    ).toBeInTheDocument();
   });
 
   it("renders Sweet Feet Academy partner text", () => {
     render(<HeroSection />);
     expect(
-      screen.getByText(/partnered with sweet feet academy/i)
+      screen.getByText(/partnered with/i)
     ).toBeInTheDocument();
+    expect(screen.getByText(/sweet feet academy/i)).toBeInTheDocument();
+  });
+
+  it("provides an accessible persona tablist with three tabs", () => {
+    render(<HeroSection />);
+    expect(screen.getByRole("tablist")).toBeInTheDocument();
+    expect(screen.getAllByRole("tab")).toHaveLength(3);
+    expect(screen.getByRole("tab", { name: /parent/i })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    expect(screen.getByRole("tabpanel")).toBeInTheDocument();
+    expect(
+      screen.getByText(/give your athlete the edge/i)
+    ).toBeInTheDocument();
+  });
+
+  it("switches persona panels on tab click and exposes persona links", async () => {
+    const user = userEvent.setup();
+    render(<HeroSection />);
+
+    expect(
+      screen.getByRole("link", { name: /join the next summit waitlist/i })
+    ).toHaveAttribute("href", "/#waitlist");
+
+    await user.click(screen.getByRole("tab", { name: /athlete/i }));
+    expect(screen.getByRole("tab", { name: /athlete/i })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    expect(screen.getByText(/train like you mean it/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /book a 1-on-1 consultation/i })
+    ).toHaveAttribute("href", "/book");
+
+    await user.click(screen.getByRole("tab", { name: /sponsor/i }));
+    expect(screen.getByRole("tab", { name: /sponsor/i })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    expect(
+      screen.getByText(/invest in the next generation/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /see sponsorship levels/i })
+    ).toHaveAttribute("href", "/sponsors");
+  });
+
+  it("supports arrow-key navigation across persona tabs", async () => {
+    const user = userEvent.setup();
+    render(<HeroSection />);
+
+    const parentTab = screen.getByRole("tab", { name: /parent/i });
+    parentTab.focus();
+    await user.keyboard("{ArrowRight}");
+
+    expect(screen.getByRole("tab", { name: /athlete/i })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    expect(screen.getByRole("tab", { name: /athlete/i })).toHaveFocus();
+
+    await user.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("tab", { name: /parent/i })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
   });
 });

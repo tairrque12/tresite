@@ -65,10 +65,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body
-        className={`${bebasNeue.variable} ${plusJakarta.variable} antialiased`}
-      >
+    <html
+      lang="en"
+      className={`${bebasNeue.variable} ${plusJakarta.variable}`}
+    >
+      <body className="antialiased">
         <SiteChrome>{children}</SiteChrome>
         <PostHogAnalytics />
       </body>
