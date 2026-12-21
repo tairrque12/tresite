@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
+import { withApiMetrics } from "@/lib/posthog-metrics";
 import { supabaseAdmin } from "@/lib/supabase";
 
 const resend = process.env.RESEND_API_KEY
@@ -12,7 +13,7 @@ interface WaitlistData {
   phone?: string;
 }
 
-export async function POST(request: Request) {
+async function postHandler(request: Request) {
   try {
     const data: WaitlistData = await request.json();
 
@@ -119,3 +120,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Failed to join waitlist" }, { status: 500 });
   }
 }
+
+export const POST = withApiMetrics("/api/waitlist", postHandler);

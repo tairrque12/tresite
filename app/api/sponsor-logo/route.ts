@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
+import { withApiMetrics } from "@/lib/posthog-metrics";
 
 const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
   : null;
 
-export async function POST(request: Request) {
+async function postHandler(request: Request) {
   try {
     const formData = await request.formData();
     const logo = formData.get("logo") as File | null;
@@ -65,3 +66,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Upload failed" }, { status: 500 });
   }
 }
+
+export const POST = withApiMetrics("/api/sponsor-logo", postHandler);

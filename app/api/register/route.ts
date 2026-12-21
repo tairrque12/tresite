@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
+import { withApiMetrics } from "@/lib/posthog-metrics";
 import { supabaseAdmin } from "@/lib/supabase";
 
 const resend = process.env.RESEND_API_KEY
@@ -38,7 +39,7 @@ interface RegistrationData {
   };
 }
 
-export async function POST(request: Request) {
+async function postHandler(request: Request) {
   try {
     const data: RegistrationData = await request.json();
     const { athlete, parent, waiver, payment } = data;
@@ -245,3 +246,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Registration failed" }, { status: 500 });
   }
 }
+
+export const POST = withApiMetrics("/api/register", postHandler);

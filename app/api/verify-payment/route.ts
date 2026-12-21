@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import { withApiMetrics } from "@/lib/posthog-metrics";
 
-export async function GET(request: Request) {
+async function getHandler(request: Request) {
   const { searchParams } = new URL(request.url);
   const paymentIntentId = searchParams.get("payment_intent");
 
@@ -25,3 +26,5 @@ export async function GET(request: Request) {
     return NextResponse.json({ status: "failed", error: "Verification failed" }, { status: 500 });
   }
 }
+
+export const GET = withApiMetrics("/api/verify-payment", getHandler);

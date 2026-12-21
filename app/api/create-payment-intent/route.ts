@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import { withApiMetrics } from "@/lib/posthog-metrics";
 
-export async function POST() {
+async function postHandler() {
   console.log("Stripe key exists:", !!process.env.STRIPE_SECRET_KEY);
   console.log("Key prefix:", process.env.STRIPE_SECRET_KEY?.substring(0, 8));
 
@@ -41,3 +42,5 @@ export async function POST() {
     );
   }
 }
+
+export const POST = withApiMetrics("/api/create-payment-intent", postHandler);
