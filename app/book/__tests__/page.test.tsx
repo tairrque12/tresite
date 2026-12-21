@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import BookPage from "../page";
+import { buildBookApiPayload } from "@/components/BookConsultationForm";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -9,196 +10,201 @@ vi.mock("next/navigation", () => ({
 
 global.fetch = vi.fn();
 
-async function fillRequiredBookingFields() {
+async function fillRequiredBookFields() {
   const user = userEvent.setup();
-  fireEvent.change(screen.getByLabelText(/first name/i), { target: { value: "John" } });
-  fireEvent.change(screen.getByLabelText(/last name/i), { target: { value: "Doe" } });
-  fireEvent.change(screen.getByLabelText(/email address/i), {
-    target: { value: "john@example.com" },
-  });
-  fireEvent.change(screen.getByLabelText(/phone number/i), {
-    target: { value: "555-123-4567" },
-  });
-  fireEvent.change(screen.getByLabelText(/type of booking/i), {
-    target: { value: "individual" },
-  });
-  fireEvent.change(screen.getByLabelText(/age range/i), { target: { value: "14-16" } });
-  fireEvent.change(screen.getByLabelText(/skill level/i), {
-    target: { value: "intermediate" },
-  });
-  fireEvent.change(screen.getByLabelText(/preferred session format/i), {
-    target: { value: "in-person" },
-  });
-  fireEvent.change(screen.getByLabelText(/preferred date/i), {
-    target: { value: "2027-08-01" },
-  });
-  fireEvent.change(screen.getByLabelText(/session goals/i), {
-    target: {
-      value: "I want to improve my throwing mechanics and footwork significantly.",
-    },
-  });
-  await user.click(screen.getByTestId("sms-consent-book"));
+  await user.type(
+    screen.getByLabelText(/athlete or parent name/i),
+    "John Doe"
+  );
+  await user.type(screen.getByLabelText(/^email/i), "john@example.com");
+  return user;
 }
+
+describe("buildBookApiPayload", () => {
+  it("maps compact form fields onto the existing /api/book shape", () => {
+    const payload = buildBookApiPayload({
+      name: "Jordan Lee",
+      email: "jordan@example.com",
+      phone: "555-123-4567",
+      role: "parent",
+      focus: "qb",
+      format: "virtual",
+      goal: "Improve reads",
+      sms: true,
+    });
+
+    expect(payload).toEqual({
+      firstName: "Jordan",
+      lastName: "Lee",
+      email: "jordan@example.com",
+      phone: "555-123-4567",
+      bookingType: "individual",
+      ageRange: "na",
+      skillLevel: "na",
+      positions: ["qb"],
+      sessionFormat: "virtual",
+      preferredDate: "To be scheduled",
+      sessionGoals: expect.stringContaining("Focus: QB Development"),
+      howHeard: "website",
+    });
+    expect(payload.sessionGoals).toContain("Preferred format: Virtual · Zoom");
+    expect(payload.sessionGoals).toContain("Goal: Improve reads");
+    expect(payload.sessionGoals).toContain("SMS updates: opted in");
+  });
+
+  it("maps coach role to school booking type and missing phone/format safely", () => {
+    const payload = buildBookApiPayload({
+      name: "Coach Sam",
+      email: "sam@example.com",
+      phone: "",
+      role: "coach",
+      focus: "leadership",
+      format: "",
+      goal: "",
+      sms: false,
+    });
+
+    expect(payload.bookingType).toBe("school");
+    expect(payload.phone).toBe("Not provided");
+    expect(payload.sessionFormat).toBe("in-person");
+    expect(payload.positions).toEqual(["na"]);
+    expect(payload.lastName).toBe("Sam");
+  });
+});
 
 describe("BookPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('renders "BOOK A 1 ON 1 CONSULTATION" heading', () => {
+  it("renders Book a 1-on-1 Consultation heading", () => {
     render(<BookPage />);
-    expect(screen.getByText("BOOK A")).toBeInTheDocument();
-    expect(screen.getByText("1 ON 1")).toBeInTheDocument();
-    expect(screen.getByText("CONSULTATION")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: /book a 1-on-1/i })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Consultation")).toBeInTheDocument();
   });
 
-  it('renders "YEAR-ROUND TRAINING" label', () => {
+  it('renders "Year-round training" eyebrow', () => {
     render(<BookPage />);
-    expect(screen.getByText("YEAR-ROUND TRAINING")).toBeInTheDocument();
+    expect(screen.getByText(/year-round training/i)).toBeInTheDocument();
   });
 
-  it("renders first name and last name fields", () => {
+  it("renders compact consultation form fields and pills", () => {
     render(<BookPage />);
-    expect(screen.getByLabelText(/first name/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/last name/i)).toBeInTheDocument();
-  });
-
-  it("renders email and phone fields", () => {
-    render(<BookPage />);
-    expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/phone number/i)).toBeInTheDocument();
-  });
-
-  it("renders booking type dropdown with all 5 options", () => {
-    render(<BookPage />);
-    const select = screen.getByLabelText(/type of booking/i);
-    expect(select).toBeInTheDocument();
-    expect(screen.getByText("Individual Athlete (1-on-1)")).toBeInTheDocument();
-    expect(screen.getByText("Group Session (2-10 Athletes)")).toBeInTheDocument();
-    expect(screen.getByText("Team Training (11+ Athletes)")).toBeInTheDocument();
-    expect(screen.getByText("School / Organization Visit")).toBeInTheDocument();
-    expect(screen.getByText("Speaking Engagement")).toBeInTheDocument();
-  });
-
-  it("renders age range dropdown", () => {
-    render(<BookPage />);
-    expect(screen.getByLabelText(/age range/i)).toBeInTheDocument();
-  });
-
-  it("renders skill level dropdown", () => {
-    render(<BookPage />);
-    expect(screen.getByLabelText(/skill level/i)).toBeInTheDocument();
-  });
-
-  it("renders position checkboxes (QB, WR, Both, N/A)", () => {
-    render(<BookPage />);
-    expect(screen.getByLabelText(/quarterback \(qb\)/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/wide receiver \(wr\)/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^both$/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^n\/a$/i)).toBeInTheDocument();
-  });
-
-  it("renders session format dropdown with 3 options", () => {
-    render(<BookPage />);
-    const select = screen.getByLabelText(/preferred session format/i);
-    expect(select).toBeInTheDocument();
-    expect(screen.getByText("In-Person — Lanett, AL area")).toBeInTheDocument();
-    expect(screen.getByText("Virtual — Zoom film review / mechanics breakdown")).toBeInTheDocument();
-    expect(screen.getByText("Travel — Clifford Story, III comes to your location")).toBeInTheDocument();
-  });
-
-  it("renders preferred date input", () => {
-    render(<BookPage />);
-    expect(screen.getByLabelText(/preferred date/i)).toBeInTheDocument();
-  });
-
-  it("renders session goals textarea", () => {
-    render(<BookPage />);
-    expect(screen.getByLabelText(/session goals/i)).toBeInTheDocument();
-  });
-
-  it("renders SMS consent checkbox", () => {
-    render(<BookPage />);
+    expect(
+      screen.getByLabelText(/athlete or parent name/i)
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^email/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^phone/i)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^parent$/i })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^athlete$/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("radio", { name: /coach \/ team \/ school/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("radio", { name: /qb development/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("radio", { name: /wr training/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("radio", { name: /in-person · lanett, al/i })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^goal/i)).toBeInTheDocument();
     expect(screen.getByTestId("sms-consent-book")).toBeInTheDocument();
-  });
-
-  it("renders submit button", () => {
-    render(<BookPage />);
     expect(screen.getByTestId("submit-book")).toBeInTheDocument();
   });
 
-  it("shows validation error when submitting empty form", async () => {
+  it("does not render the old 4-step multi-field booking flow", () => {
     render(<BookPage />);
-    const submitButton = screen.getByTestId("submit-book");
-    fireEvent.click(submitButton);
+    expect(screen.queryByLabelText(/first name/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/last name/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/type of booking/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/age range/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/skill level/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/preferred date/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/session goals/i)).not.toBeInTheDocument();
+  });
+
+  it("shows validation error when submitting empty form", async () => {
+    const user = userEvent.setup();
+    render(<BookPage />);
+    await user.click(screen.getByTestId("submit-book"));
 
     await waitFor(() => {
-      expect(screen.getByText(/first name is required/i)).toBeInTheDocument();
+      expect(screen.getByText(/name is required/i)).toBeInTheDocument();
     });
   });
 
   it("email input has correct type attribute for validation", () => {
     render(<BookPage />);
-    const emailInput = screen.getByLabelText(/email address/i);
-    expect(emailInput).toHaveAttribute("type", "email");
+    expect(screen.getByLabelText(/^email/i)).toHaveAttribute("type", "email");
   });
 
-  it("shows validation error when sessionGoals is under 20 characters", async () => {
-    render(<BookPage />);
-    const goalsTextarea = screen.getByLabelText(/session goals/i);
-    fireEvent.change(goalsTextarea, { target: { value: "Short goal" } });
-
-    const submitButton = screen.getByTestId("submit-book");
-    fireEvent.click(submitButton);
-
-    await waitFor(() => {
-      expect(screen.getByText(/at least 20 characters/i)).toBeInTheDocument();
-    });
-  });
-
-  it('success state renders "REQUEST SENT!" after mock successful submission', async () => {
-    const user = userEvent.setup();
+  it("posts mapped payload to /api/book and shows success", async () => {
     (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: true,
       json: () => Promise.resolve({ success: true }),
     });
 
     render(<BookPage />);
-    await fillRequiredBookingFields();
+    const user = await fillRequiredBookFields();
+    await user.click(screen.getByRole("radio", { name: /wr training/i }));
+    await user.click(
+      screen.getByRole("radio", { name: /virtual · zoom/i })
+    );
+    await user.type(
+      screen.getByLabelText(/^goal/i),
+      "Work on separation and releases."
+    );
+    await user.click(screen.getByTestId("sms-consent-book"));
     await user.click(screen.getByTestId("submit-book"));
 
     await waitFor(() => {
-      expect(screen.getByText("REQUEST SENT!")).toBeInTheDocument();
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/book",
+        expect.objectContaining({ method: "POST" })
+      );
     });
+
+    const body = JSON.parse(
+      (global.fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body as string
+    );
+    expect(body.firstName).toBe("John");
+    expect(body.lastName).toBe("Doe");
+    expect(body.email).toBe("john@example.com");
+    expect(body.bookingType).toBe("individual");
+    expect(body.positions).toEqual(["wr"]);
+    expect(body.sessionFormat).toBe("virtual");
+    expect(body.preferredDate).toBe("To be scheduled");
+    expect(body.sessionGoals).toContain("Focus: WR Training");
+
+    expect(await screen.findByTestId("book-success")).toBeInTheDocument();
+    expect(screen.getByText(/john doe/i)).toBeInTheDocument();
+    expect(screen.getByText(/john@example.com/i)).toBeInTheDocument();
   });
 
-  it("success state shows booking summary", async () => {
-    const user = userEvent.setup();
-    (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve({ success: true }),
-    });
-
+  it("renders session focuses including Mentorship", () => {
     render(<BookPage />);
-    await fillRequiredBookingFields();
-    await user.click(screen.getByTestId("submit-book"));
-
-    await waitFor(() => {
-      expect(screen.getByText(/john doe/i)).toBeInTheDocument();
-      expect(screen.getByText(/john@example.com/i)).toBeInTheDocument();
-    });
-  });
-
-  it('three column "what Clifford Story, III offers" strip renders', () => {
-    render(<BookPage />);
-    expect(screen.getByText("QB DEVELOPMENT")).toBeInTheDocument();
-    expect(screen.getByText("WR TRAINING")).toBeInTheDocument();
-    expect(screen.getByText("LEADERSHIP + LIFE")).toBeInTheDocument();
+    expect(screen.getByLabelText("Session focuses")).toBeInTheDocument();
+    expect(screen.getAllByText("QB Development").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("WR Training").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Leadership & Life").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Mentorship").length).toBeGreaterThan(0);
   });
 
   it('"cliffstoryiii@gmail.com" contact info renders', () => {
     render(<BookPage />);
     const emails = screen.getAllByText("cliffstoryiii@gmail.com");
     expect(emails.length).toBeGreaterThan(0);
+  });
+
+  it("renders What happens next steps", () => {
+    render(<BookPage />);
+    expect(screen.getByText(/what happens next/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/responds within 24 hours/i)
+    ).toBeInTheDocument();
   });
 });

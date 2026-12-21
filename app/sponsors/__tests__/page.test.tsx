@@ -1,5 +1,6 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import SponsorsPage from "../page";
 import SuccessPage from "../success/page";
 
@@ -14,36 +15,58 @@ vi.mock("next/navigation", () => ({
     ),
 }));
 
+vi.mock("next/image", () => ({
+  default: ({
+    alt,
+    ...props
+  }: React.ImgHTMLAttributes<HTMLImageElement> & { priority?: boolean }) => {
+    const { priority, ...rest } = props;
+    void priority;
+    // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+    return <img alt={alt} {...rest} />;
+  },
+}));
+
+global.fetch = vi.fn();
+
 describe("SponsorsPage", () => {
-  it('renders "INVEST IN THE NEXT GENERATION" heading', () => {
-    render(<SponsorsPage />);
-    expect(screen.getByText("INVEST IN THE")).toBeInTheDocument();
-    expect(screen.getByText("NEXT GENERATION")).toBeInTheDocument();
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
-  it("does not render expired July 1 countdown or deadline banner", () => {
+  it('renders "Invest in the Next Generation" heading', () => {
+    render(<SponsorsPage />);
+    expect(
+      screen.getByRole("heading", { level: 1, name: /invest in the/i })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Next Generation")).toBeInTheDocument();
+  });
+
+  it("does not render expired July 1 countdown, deadline banner, or YOUR BRAND HERE", () => {
     render(<SponsorsPage />);
     expect(screen.queryByTestId("sponsor-countdown")).not.toBeInTheDocument();
     expect(screen.queryByText(/july 1/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/until sponsor deadline/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/your brand here/i)).not.toBeInTheDocument();
   });
 
-  it("renders all 5 tier cards", () => {
+  it("renders impact pillars with Your brand. Their future.", () => {
+    render(<SponsorsPage />);
+    expect(
+      screen.getByRole("heading", { name: /your brand/i })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/reach families who value excellence/i)).toBeInTheDocument();
+    expect(screen.getByText(/fund youth development/i)).toBeInTheDocument();
+    expect(screen.getByText(/be seen at the summit/i)).toBeInTheDocument();
+  });
+
+  it("renders all 5 tier cards with correct prices", () => {
     render(<SponsorsPage />);
     expect(screen.getByTestId("tier-platinum")).toBeInTheDocument();
     expect(screen.getByTestId("tier-gold")).toBeInTheDocument();
     expect(screen.getByTestId("tier-silver")).toBeInTheDocument();
     expect(screen.getByTestId("tier-bronze")).toBeInTheDocument();
     expect(screen.getByTestId("tier-friend")).toBeInTheDocument();
-  });
-
-  it('Platinum card shows "LIMITED TO 5" badge', () => {
-    render(<SponsorsPage />);
-    expect(screen.getByText("LIMITED TO 5")).toBeInTheDocument();
-  });
-
-  it("each tier card renders correct price", () => {
-    render(<SponsorsPage />);
     expect(screen.getByText("$250")).toBeInTheDocument();
     expect(screen.getByText("$150")).toBeInTheDocument();
     expect(screen.getByText("$100")).toBeInTheDocument();
@@ -51,36 +74,50 @@ describe("SponsorsPage", () => {
     expect(screen.getByText("$25")).toBeInTheDocument();
   });
 
-  it("each CTA button renders with correct data-testid", () => {
+  it('Platinum card shows "Limited to 5" badge', () => {
     render(<SponsorsPage />);
-    expect(screen.getByTestId("cta-platinum")).toBeInTheDocument();
-    expect(screen.getByTestId("cta-gold")).toBeInTheDocument();
-    expect(screen.getByTestId("cta-silver")).toBeInTheDocument();
-    expect(screen.getByTestId("cta-bronze")).toBeInTheDocument();
-    expect(screen.getByTestId("cta-friend")).toBeInTheDocument();
+    expect(screen.getByText("Limited to 5")).toBeInTheDocument();
   });
 
-  it("Platinum CTA links to /sponsors/checkout?tier=platinum", () => {
+  it("each CTA button links to checkout with correct tier", () => {
     render(<SponsorsPage />);
-    const platinumCta = screen.getByTestId("cta-platinum");
-    expect(platinumCta).toHaveAttribute("href", "/sponsors/checkout?tier=platinum");
+    expect(screen.getByTestId("cta-platinum")).toHaveAttribute(
+      "href",
+      "/sponsors/checkout?tier=platinum"
+    );
+    expect(screen.getByTestId("cta-gold")).toHaveAttribute(
+      "href",
+      "/sponsors/checkout?tier=gold"
+    );
+    expect(screen.getByTestId("cta-friend")).toHaveAttribute(
+      "href",
+      "/sponsors/checkout?tier=friend"
+    );
   });
 
-  it('"CURRENT SPONSORS" section renders', () => {
+  it("renders Sweet Feet Academy partner spotlight", () => {
     render(<SponsorsPage />);
-    expect(screen.getByText("CURRENT SPONSORS")).toBeInTheDocument();
+    expect(screen.getByTestId("sweet-feet-spotlight")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /become a next-summit partner/i })
+    ).toBeInTheDocument();
   });
 
-  it("Sweet Feet Academy renders in sponsors wall", () => {
-    render(<SponsorsPage />);
-    expect(screen.getByText("SWEET FEET ACADEMY")).toBeInTheDocument();
+  it("exposes #partner and #inquiry anchors", () => {
+    const { container } = render(<SponsorsPage />);
+    expect(container.querySelector("#partner")).toBeInTheDocument();
+    expect(container.querySelector("#inquiry")).toBeInTheDocument();
+    expect(container.querySelector("#levels")).toBeInTheDocument();
   });
 
-  it("contact form renders name, email, message fields", () => {
+  it("inquiry form renders name, organization, email, message fields", () => {
     render(<SponsorsPage />);
-    expect(screen.getByLabelText(/name/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/message/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(/business or organization/i)
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^email$/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^message$/i)).toBeInTheDocument();
   });
 
   it("contact form submit button renders", () => {
@@ -90,14 +127,50 @@ describe("SponsorsPage", () => {
     ).toBeInTheDocument();
   });
 
-  it('in-kind section renders "DIFFERENT IDEA?"', () => {
-    render(<SponsorsPage />);
-    expect(screen.getByText("DIFFERENT IDEA?")).toBeInTheDocument();
-  });
+  it("submits inquiry to /api/sponsor-inquiry with enriched message", async () => {
+    const user = userEvent.setup();
+    (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ success: true }),
+    });
 
-  it("exposes #partner anchor for next-summit partner CTA", () => {
-    const { container } = render(<SponsorsPage />);
-    expect(container.querySelector("#partner")).toBeInTheDocument();
+    render(<SponsorsPage />);
+
+    await user.type(screen.getByLabelText(/^name$/i), "Jordan Lee");
+    await user.type(
+      screen.getByLabelText(/business or organization/i),
+      "Lee Athletics"
+    );
+    await user.type(screen.getByLabelText(/^email$/i), "jordan@example.com");
+    await user.click(screen.getByRole("radio", { name: /gold · \$150/i }));
+    await user.type(
+      screen.getByLabelText(/^message$/i),
+      "Interested in sponsoring the next summit."
+    );
+    await user.click(screen.getByTestId("sponsor-inquiry-submit"));
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/sponsor-inquiry",
+        expect.objectContaining({
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+    });
+
+    const body = JSON.parse(
+      (global.fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body as string
+    );
+    expect(body.name).toBe("Jordan Lee");
+    expect(body.email).toBe("jordan@example.com");
+    expect(body.message).toContain("Level of interest: Gold · $150");
+    expect(body.message).toContain("Organization: Lee Athletics");
+    expect(body.message).toContain("Interested in sponsoring the next summit.");
+
+    expect(
+      await screen.findByTestId("sponsor-inquiry-success")
+    ).toBeInTheDocument();
   });
 });
 
