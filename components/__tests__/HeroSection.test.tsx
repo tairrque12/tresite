@@ -14,24 +14,23 @@ describe("HeroSection", () => {
     expect(heading).not.toHaveStyle({ opacity: "0" });
   });
 
-  it("renders the waitlist eyebrow and primary CTA", () => {
+  it("says what, who, and where next to the primary CTA", () => {
     render(<HeroSection />);
-    expect(screen.getByText(/next summit · waitlist open/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/one-day camp for quarterbacks and wide receivers in lanett/i)
+    ).toBeInTheDocument();
     const cta = screen.getByRole("link", {
       name: /join next summit waitlist/i,
     });
     expect(cta).toHaveAttribute("href", "/#waitlist");
   });
 
-  it("renders the real camp group photo with caption", () => {
+  it("renders the real camp group photo", () => {
     render(<HeroSection />);
     expect(
       screen.getByAltText(
         /athletes, coaches, and families gathered on the field/i
       )
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/signal caller summit · lanett, al/i)
     ).toBeInTheDocument();
   });
 

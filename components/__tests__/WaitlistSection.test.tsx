@@ -19,9 +19,6 @@ describe("WaitlistSection", () => {
       screen.getByRole("heading", { name: /be first when.*next summit opens/i })
     ).toBeInTheDocument();
     expect(screen.getByText(/2026 summit is complete/i)).toBeInTheDocument();
-    expect(screen.getByText(/^01$/)).toBeInTheDocument();
-    expect(screen.getByText(/^02$/)).toBeInTheDocument();
-    expect(screen.getByText(/^03$/)).toBeInTheDocument();
   });
 
   it("validates email client-side before submitting", async () => {

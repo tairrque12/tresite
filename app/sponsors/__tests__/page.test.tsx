@@ -50,14 +50,19 @@ describe("SponsorsPage", () => {
     expect(screen.queryByText(/your brand here/i)).not.toBeInTheDocument();
   });
 
-  it("renders impact pillars with Your brand. Their future.", () => {
+  it("previews a sponsor's name where that level actually puts it", async () => {
+    const user = userEvent.setup();
     render(<SponsorsPage />);
-    expect(
-      screen.getByRole("heading", { name: /your brand/i })
-    ).toBeInTheDocument();
-    expect(screen.getByText(/reach families who value excellence/i)).toBeInTheDocument();
-    expect(screen.getByText(/fund youth development/i)).toBeInTheDocument();
-    expect(screen.getByText(/be seen at the summit/i)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/your business on the shirt/i), "Lee Tire");
+    expect(screen.getByText("LEE TIRE")).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Bronze" }));
+    expect(screen.getByText("SPONSOR BOARD")).toBeInTheDocument();
+    expect(screen.getByText("LEE TIRE")).toBeInTheDocument();
+    expect(screen.queryByText(/try it with your logo/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sponsor for $50" })).toHaveAttribute(
+      "href",
+      "/sponsors/checkout?tier=bronze"
+    );
   });
 
   it("renders all 5 tier cards with correct prices", () => {
@@ -99,7 +104,7 @@ describe("SponsorsPage", () => {
     render(<SponsorsPage />);
     expect(screen.getByTestId("sweet-feet-spotlight")).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: /become a next-summit partner/i })
+      screen.getByRole("heading", { name: /partner with the next summit/i })
     ).toBeInTheDocument();
   });
 

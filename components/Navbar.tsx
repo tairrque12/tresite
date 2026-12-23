@@ -13,7 +13,6 @@ const NAV_LINKS = [
 ] as const;
 
 function isActive(pathname: string, match: string) {
-  if (match === "about") return pathname === "/";
   return pathname === `/${match}` || pathname.startsWith(`/${match}/`);
 }
 
@@ -48,7 +47,7 @@ export function Navbar() {
           />
           <span className="brand-text whitespace-nowrap">
             Story&apos;s Signal Caller
-            <small>Summit · Lanett, AL</small>
+            <small>Summit</small>
           </span>
         </Link>
 
@@ -75,7 +74,7 @@ export function Navbar() {
           <button
             type="button"
             className="menu-btn shrink-0"
-            aria-label="Open menu"
+            aria-label={isMenuOpen ? "Close menu" : "Open menu"}
             aria-expanded={isMenuOpen}
             aria-controls="mobile-drawer"
             onClick={() => setIsMenuOpen((open) => !open)}

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { CampCard } from "@/components/CampCard";
 import { capturePostHogEvent } from "@/lib/posthog";
 
 type FormStatus = "idle" | "submitting" | "success" | "error";
@@ -74,59 +75,33 @@ export function WaitlistSection() {
 
   return (
     <section
-      className="ss-section ss-section-char"
+      className="ss-section waitlist"
       id="waitlist"
       aria-labelledby="waitlist-heading"
     >
       <div className="ss-wrap">
-        <div className="home-wl-card">
+        <div className="waitlist-grid">
           <div>
-            <p className="ss-eyebrow">Next Summit waitlist</p>
             <h2 id="waitlist-heading" className="ss-display">
-              Be first when
-              <br />
-              the next summit opens
+              Be first when the next summit opens
             </h2>
-            <p className="home-wl-status">2026 Summit is complete</p>
             <p className="ss-lead">
-              Signal Caller Summit 2026 is complete. Join the waitlist and
-              we&apos;ll let you know as soon as registration opens for the next
-              summit.
+              The 2026 Summit is complete. Leave your email and you’ll hear
+              when registration opens. Add a phone number only if you want texts.
             </p>
-            <ol className="home-wl-steps">
-              <li>
-                <b>01</b>
-                <span>Enter your email — name and phone are optional.</span>
-              </li>
-              <li>
-                <b>02</b>
-                <span>
-                  Get notified when registration opens for the next summit.
-                </span>
-              </li>
-              <li>
-                <b>03</b>
-                <span>
-                  Add your phone only if you want SMS updates about the next
-                  camp.
-                </span>
-              </li>
-            </ol>
-          </div>
-
           {status === "success" ? (
             <div
-              className="home-wl-success"
+              className="waitlist-success"
               role="status"
               aria-live="polite"
               data-testid="waitlist-success"
             >
-              You&apos;re on the list. We&apos;ll reach out when the next Summit
-              opens.
+              You’re on the list. We’ll reach out when the next Summit opens.
+              Now go make your card.
             </div>
           ) : (
             <form
-              className="home-wl-form"
+              className="waitlist-form"
               aria-label="Next Summit waitlist"
               onSubmit={onSubmit}
               noValidate
@@ -205,7 +180,7 @@ export function WaitlistSection() {
 
               {status === "error" && errorMessage ? (
                 <div
-                  className="home-wl-error-banner"
+                  className="waitlist-error-banner"
                   role="alert"
                   data-testid="waitlist-error"
                 >
@@ -214,6 +189,8 @@ export function WaitlistSection() {
               ) : null}
             </form>
           )}
+          </div>
+          <CampCard />
         </div>
       </div>
     </section>

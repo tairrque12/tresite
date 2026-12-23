@@ -17,19 +17,19 @@ const PERSONAS: {
     id: "parent",
     label: "Parent",
     title: "Give your athlete the edge",
-    body: "D1-level coaching, character development, and mentorship from Clifford Story III — Tuskegee University athlete and 4x Lanett HS record holder. More than drills: faith, discipline, and life skills.",
+    body: "One day of real quarterback and receiver coaching from Clifford Story, III, a Tuskegee University athlete and 4x Lanett High record holder. It’s built on faith and discipline, with a mentor they can still reach out to long after camp.",
   },
   {
     id: "athlete",
     label: "Athlete",
     title: "Train like you mean it",
-    body: "Footwork, throwing mechanics, route running — coached by someone who's been where you want to go. Walk away sharper, stronger, and ready for the next level.",
+    body: "Footwork, throwing mechanics, route running. You’ll work with someone who has been where you want to go, and you’ll leave with things to fix before your next practice.",
   },
   {
     id: "sponsor",
     label: "Sponsor",
     title: "Invest in the next generation",
-    body: "Partner with a camp that's shaping young athletes across the Southeast. Get visibility with families who value excellence, faith, and community.",
+    body: "Levels start at $25. Your name goes in front of the families and athletes of Lanett, and the money directly funds youth development here.",
   },
 ];
 
@@ -46,130 +46,97 @@ export function HeroSection() {
     capturePostHogEvent("audience_tab_selected", { audience: persona });
   }, []);
 
-  const focusTab = useCallback(
-    (index: number) => {
-      const next = PERSONAS[index];
-      if (!next) return;
-      selectAudience(next.id);
-      tabRefs.current[index]?.focus();
-    },
-    [selectAudience]
-  );
-
-  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-      event.preventDefault();
-      focusTab((index + 1) % PERSONAS.length);
-      return;
-    }
-    if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-      event.preventDefault();
-      focusTab((index - 1 + PERSONAS.length) % PERSONAS.length);
-      return;
-    }
-    if (event.key === "Home") {
-      event.preventDefault();
-      focusTab(0);
-      return;
-    }
-    if (event.key === "End") {
-      event.preventDefault();
-      focusTab(PERSONAS.length - 1);
-    }
+  const onTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) => {
+    const last = PERSONAS.length - 1;
+    const target = {
+      ArrowRight: index === last ? 0 : index + 1,
+      ArrowDown: index === last ? 0 : index + 1,
+      ArrowLeft: index === 0 ? last : index - 1,
+      ArrowUp: index === 0 ? last : index - 1,
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    selectAudience(PERSONAS[target].id);
+    tabRefs.current[target]?.focus();
   };
 
   return (
-    <section className="home-hero" aria-labelledby="home-hero-heading">
-      <div className="ss-wrap home-hero-grid">
-        <div className="home-hero-left">
-          <div className="home-hero-copy">
-            <p className="ss-eyebrow">Next Summit · Waitlist open</p>
-            <h1
-              id="home-hero-heading"
-              className="ss-display"
-              aria-label="Story's Signal Caller Summit"
-            >
-              <span>Story&apos;s</span>
-              <span>Signal Caller</span>
-              <span className="em">Summit</span>
-            </h1>
-            <p className="home-hero-sub">
-              A one-day intensive camp for quarterbacks and wide receivers in
-              Lanett, AL. Elite football training, leadership, and character —
-              built from the inside out.
+    <section className="hero" aria-labelledby="home-hero-heading">
+      <div className="hero-stage">
+        <h1 id="home-hero-heading" aria-label="Story's Signal Caller Summit">
+          <span>Story’s</span> <span>Signal</span> <span>Caller</span>{" "}
+          <span>Summit</span>
+        </h1>
+        <div className="hero-turf" aria-hidden="true" />
+        <div className="hero-crew">
+          <Image
+            src="/images/cut-campers.webp"
+            alt="Story's Signal Caller Summit athletes, coaches, and families gathered on the field"
+            width={2020}
+            height={1013}
+            priority
+            quality={82}
+            sizes="(max-width: 899px) 150vw, 1100px"
+          />
+        </div>
+      </div>
+
+      <div className="hero-band">
+        <div className="ss-wrap hero-band-grid">
+          <div>
+            <p className="hero-lead">
+              A one-day camp for quarterbacks and wide receivers in Lanett,
+              Alabama.
             </p>
+            <Link className="ss-btn" href="/#waitlist">
+              Join Next Summit Waitlist
+            </Link>
+            <p className="hero-partner">Partnered with Sweet Feet Academy</p>
           </div>
 
-          <div className="home-hero-convert">
-            <div className="home-persona">
-              <p className="home-persona-label" id={labelId}>
-                Tell us who you are
-              </p>
-              <div
-                className="home-tabs"
-                role="tablist"
-                aria-labelledby={labelId}
-              >
-                {PERSONAS.map((persona, index) => {
-                  const selected = persona.id === active;
-                  return (
-                    <button
-                      key={persona.id}
-                      ref={(el) => {
-                        tabRefs.current[index] = el;
-                      }}
-                      type="button"
-                      role="tab"
-                      id={`tab-${persona.id}`}
-                      aria-selected={selected}
-                      aria-controls={`panel-${persona.id}`}
-                      tabIndex={selected ? 0 : -1}
-                      onClick={() => selectAudience(persona.id)}
-                      onKeyDown={(event) => onTabKeyDown(event, index)}
-                    >
-                      {persona.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div
-                className="home-persona-panel"
-                id={`panel-${activePersona.id}`}
-                role="tabpanel"
-                aria-labelledby={`tab-${activePersona.id}`}
-              >
-                <h2>{activePersona.title}</h2>
-                <p>{activePersona.body}</p>
-              </div>
-            </div>
-
-            <div className="home-hero-actions">
-              <Link className="ss-btn ss-btn-primary" href="/#waitlist">
-                Join Next Summit Waitlist
-              </Link>
-            </div>
-            <p className="home-partner-line">
-              Partnered with <b>Sweet Feet Academy</b>
+          <div>
+            <p className="sr-only" id={labelId}>
+              Tell us who you are
             </p>
+            <div className="hero-tabs" role="tablist" aria-labelledby={labelId}>
+              {PERSONAS.map((persona, index) => {
+                const selected = persona.id === active;
+                return (
+                  <button
+                    key={persona.id}
+                    ref={(el) => {
+                      tabRefs.current[index] = el;
+                    }}
+                    type="button"
+                    role="tab"
+                    id={`tab-${persona.id}`}
+                    aria-selected={selected}
+                    aria-controls="persona-panel"
+                    tabIndex={selected ? 0 : -1}
+                    onClick={() => selectAudience(persona.id)}
+                    onKeyDown={(event) => onTabKeyDown(event, index)}
+                  >
+                    {persona.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              className="hero-panel"
+              id="persona-panel"
+              role="tabpanel"
+              aria-labelledby={`tab-${activePersona.id}`}
+            >
+              <h2>{activePersona.title}</h2>
+              <p>{activePersona.body}</p>
+            </div>
           </div>
         </div>
-
-        <figure className="home-hero-photo ss-photo-frame">
-          <Image
-            src="/images/web-group-pic.jpg"
-            alt="Story's Signal Caller Summit athletes, coaches, and families gathered on the field"
-            width={1200}
-            height={800}
-            priority
-            quality={80}
-            sizes="(max-width: 900px) 100vw, 50vw"
-            className="ss-photo-img"
-          />
-          <figcaption className="ss-photo-tag">
-            Signal Caller Summit · Lanett, AL
-          </figcaption>
-        </figure>
       </div>
     </section>
   );

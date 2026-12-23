@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import GalleryPage from "../page";
 
 vi.mock("next/image", () => ({
@@ -27,13 +28,11 @@ vi.mock("next/link", () => ({
 }));
 
 describe("GalleryPage", () => {
-  it("renders a single h1 matching Story's Signal Caller Summit", () => {
+  it("renders a single h1", () => {
     render(<GalleryPage />);
     const headings = screen.getAllByRole("heading", { level: 1 });
     expect(headings).toHaveLength(1);
-    expect(headings[0]).toHaveTextContent(/story'?s/i);
-    expect(headings[0]).toHaveTextContent(/signal caller/i);
-    expect(headings[0]).toHaveTextContent(/summit/i);
+    expect(headings[0]).toHaveTextContent(/find yourself out there/i);
   });
 
   it("renders all three 2026 album links with exact real URLs", () => {
@@ -83,11 +82,25 @@ describe("GalleryPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("opens a photo and steps through the set, wrapping at the ends", async () => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    const user = userEvent.setup();
+    render(<GalleryPage />);
+    await user.click(screen.getAllByTestId("gallery-photo")[0]);
+    expect(screen.getByText("1 of 10")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(screen.getByText("10 of 10")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("1 of 10")).toBeInTheDocument();
+  });
+
   it("renders waitlist CTA linking to /#waitlist", () => {
     render(<GalleryPage />);
     expect(
       screen.getByRole("heading", {
-        name: /be first when\s*the next summit opens/i,
+        name: /be in the next one/i,
       })
     ).toBeInTheDocument();
 

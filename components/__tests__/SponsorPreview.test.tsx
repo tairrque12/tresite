@@ -7,7 +7,7 @@ describe("SponsorPreview", () => {
     render(<SponsorPreview />);
     expect(document.getElementById("sponsors")).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: /invest in the.*next generation/i })
+      screen.getByRole("heading", { name: /put your name behind these kids/i })
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /see sponsorship levels/i })

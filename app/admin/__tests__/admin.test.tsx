@@ -16,8 +16,11 @@ vi.mock("next-auth/react", () => ({
 
 // Mock next/navigation
 const mockPush = vi.fn();
+// Keep one router identity across renders, as Next does. A fresh object per
+// render re-fires the dashboard's fetch effect forever and hangs the suite.
+const mockRouter = { push: (...args: unknown[]) => mockPush(...args) };
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => mockRouter,
 }));
 
 // Mock next/image

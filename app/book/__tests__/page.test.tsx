@@ -77,17 +77,16 @@ describe("BookPage", () => {
     vi.clearAllMocks();
   });
 
-  it("renders Book a 1-on-1 Consultation heading", () => {
+  it("renders Book a 1-on-1 heading", () => {
     render(<BookPage />);
     expect(
       screen.getByRole("heading", { level: 1, name: /book a 1-on-1/i })
     ).toBeInTheDocument();
-    expect(screen.getByText("Consultation")).toBeInTheDocument();
   });
 
-  it('renders "Year-round training" eyebrow', () => {
+  it('says he coaches year-round', () => {
     render(<BookPage />);
-    expect(screen.getByText(/year-round training/i)).toBeInTheDocument();
+    expect(screen.getByText(/year-round/i)).toBeInTheDocument();
   });
 
   it("renders compact consultation form fields and pills", () => {
