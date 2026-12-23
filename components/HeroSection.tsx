@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useId, useRef, useState, type KeyboardEvent } from "react";
-import { capturePostHogEvent } from "@/lib/posthog";
+import { capturePostHogEvent, captureWaitlistCta } from "@/lib/posthog";
 
 type Persona = "parent" | "athlete" | "sponsor";
 
@@ -93,7 +93,11 @@ export function HeroSection() {
               A one-day camp for quarterbacks and wide receivers in Lanett,
               Alabama.
             </p>
-            <Link className="ss-btn" href="/#waitlist">
+            <Link
+              className="ss-btn"
+              href="/#waitlist"
+              onClick={() => captureWaitlistCta("hero")}
+            >
               Join Next Summit Waitlist
             </Link>
             <p className="hero-partner">Partnered with Sweet Feet Academy</p>

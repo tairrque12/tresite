@@ -160,14 +160,23 @@ describe("posthog helpers", () => {
       capture_exceptions: true,
       session_recording: {
         maskAllInputs: true,
-        maskAllText: true,
-        maskTextSelector: "*",
+        captureCanvas: {
+          recordCanvas: true,
+        },
       },
     });
     expect(queuedInit[1].capture_pageleave).toBe(true);
     expect(queuedInit[1].capture_exceptions).toBe(true);
     expect(typeof queuedInit[1].before_send).toBe("function");
     expect(typeof queuedInit[1].loaded).toBe("function");
+    const recording = queuedInit[1].session_recording as Record<string, unknown>;
+    expect(recording.maskAllInputs).toBe(true);
+    expect(recording).not.toHaveProperty("maskAllText");
+    expect(recording).not.toHaveProperty("maskTextSelector");
+    expect(recording).not.toHaveProperty("maskTextFn");
+    expect(JSON.stringify(recording)).not.toContain("card-maker");
+    expect(JSON.stringify(recording)).not.toContain(".mock");
+    expect(recording.captureCanvas).toEqual({ recordCanvas: true });
 
     const registerCall = [...(window.posthog as unknown as unknown[])].find(
       (entry) =>
@@ -588,8 +597,9 @@ describe("posthog helpers", () => {
     expect(stub.posthog.register).toHaveBeenCalledWith({ app: "storysummit" });
     expect(stub.posthog.__initConfig?.session_recording).toEqual({
       maskAllInputs: true,
-      maskAllText: true,
-      maskTextSelector: "*",
+      captureCanvas: {
+        recordCanvas: true,
+      },
     });
   });
 
@@ -918,6 +928,21 @@ describe("posthog helpers", () => {
     expect(cleaned?.properties?.$exception_message).toContain(
       "[REDACTED_PHONE]"
     );
+  });
+
+  it("remembers only approved waitlist placements for later signup source", async () => {
+    const {
+      rememberWaitlistPlacement,
+      readWaitlistPlacement,
+    } = await import("@/lib/posthog");
+
+    expect(readWaitlistPlacement()).toBeNull();
+    rememberWaitlistPlacement("hero");
+    expect(readWaitlistPlacement()).toBe("hero");
+    rememberWaitlistPlacement("mobile_cta");
+    expect(readWaitlistPlacement()).toBe("mobile_cta");
+    window.sessionStorage.setItem("storysummit_waitlist_placement", "nav_clicked");
+    expect(readWaitlistPlacement()).toBeNull();
   });
 
   it("init still no-ops when NEXT_PUBLIC_POSTHOG_KEY is unset (capture_exceptions gated)", async () => {

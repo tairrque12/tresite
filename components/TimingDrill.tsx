@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { capturePostHogEvent } from "@/lib/posthog";
+import { capturePostHogEvent, captureWaitlistCta } from "@/lib/posthog";
 import {
   BALL_FLIGHT,
   QB,
@@ -203,6 +203,7 @@ export function TimingDrill() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sim = useRef<Sim>(freshSim(0));
   const frame = useRef(0);
+  const started = useRef(false);
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("ready");
   const [calls, setCalls] = useState<ThrowCall[]>([]);
@@ -227,6 +228,10 @@ export function TimingDrill() {
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   const snap = useCallback(() => {
+    if (!started.current) {
+      started.current = true;
+      capturePostHogEvent("timing_drill_started");
+    }
     const play = ROUTES[index];
     const tb = breakTime(play);
     const whistle = tb + 1.15;
@@ -392,7 +397,11 @@ export function TimingDrill() {
               {label}
             </button>
             {phase === "done" ? (
-              <Link className="drill-link" href="/#waitlist">
+              <Link
+                className="drill-link"
+                href="/#waitlist"
+                onClick={() => captureWaitlistCta("drill")}
+              >
                 Do it on a real field
               </Link>
             ) : null}

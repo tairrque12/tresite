@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { capturePostHogEvent } from "@/lib/posthog";
 
 export type WallPhoto = { src: string; alt: string; width: number; height: number };
 
@@ -33,7 +34,10 @@ export function PhotoWall({ photos }: { photos: readonly WallPhoto[] }) {
             type="button"
             className="wall-item"
             data-testid="gallery-photo"
-            onClick={() => setOpen(index)}
+            onClick={() => {
+              capturePostHogEvent("gallery_photo_opened");
+              setOpen(index);
+            }}
           >
             <Image
               src={item.src}

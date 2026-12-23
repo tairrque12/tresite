@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { captureBookCta } from "@/lib/posthog";
 
 const formats = [
   { title: "In person", detail: "On the field in the Lanett, AL area." },
@@ -19,7 +22,11 @@ export function ConsultBand() {
             what you’re working on and he’ll respond within 24 hours to set it
             up and talk pricing.
           </p>
-          <Link className="ss-btn ss-btn-dark" href="/book">
+          <Link
+            className="ss-btn ss-btn-dark"
+            href="/book"
+            onClick={() => captureBookCta("consult")}
+          >
             Book a 1-on-1
           </Link>
         </div>

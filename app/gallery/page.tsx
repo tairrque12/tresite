@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import { PhotoWall, type WallPhoto } from "@/components/PhotoWall";
+import { capturePostHogEvent, captureWaitlistCta } from "@/lib/posthog";
 
 const photoAlbums2026 = [
   {
@@ -7,18 +10,21 @@ const photoAlbums2026 = [
     meta: "On Google Drive",
     name: "Google Drive Photos",
     url: "https://drive.google.com/drive/folders/1mQw6ur_gbYbTlh-sR7KpL7JY7n-PKuwy",
+    album: "google_drive",
   },
   {
     n: "02",
     meta: "On Pixieset",
     name: "Captured by Cecii",
     url: "https://capturedbycecii.pixieset.com/storyssignalcallersummit/#",
+    album: "captured_by_cecii",
   },
   {
     n: "03",
     meta: "On Pixieset",
     name: "Visions by Swint",
     url: "https://visionsbyswint10.pixieset.com/storysignalcallersummit/",
+    album: "visions_by_swint",
   },
 ] as const;
 
@@ -54,6 +60,11 @@ export default function GalleryPage() {
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid={`album-${album.n}`}
+                  onClick={() =>
+                    capturePostHogEvent("gallery_album_clicked", {
+                      album: album.album,
+                    })
+                  }
                 >
                   <b>{album.name}</b>
                   <span>{album.meta}, opens in a new tab</span>
@@ -82,6 +93,7 @@ export default function GalleryPage() {
             className="ss-btn"
             href="/#waitlist"
             data-testid="gallery-waitlist-cta"
+            onClick={() => captureWaitlistCta("gallery")}
           >
             Join Next Summit Waitlist
           </Link>

@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { CampCard } from "@/components/CampCard";
-import { capturePostHogEvent } from "@/lib/posthog";
+import { capturePostHogEvent, readWaitlistPlacement } from "@/lib/posthog";
 
 type FormStatus = "idle" | "submitting" | "success" | "error";
 
@@ -58,7 +58,11 @@ export function WaitlistSection() {
       }
 
       // Zero-PII conversion: no email/name/phone/form text.
-      capturePostHogEvent("waitlist_submitted");
+      const sourcePlacement = readWaitlistPlacement();
+      capturePostHogEvent(
+        "waitlist_submitted",
+        sourcePlacement ? { source_placement: sourcePlacement } : undefined
+      );
       setStatus("success");
       setName("");
       setEmail("");

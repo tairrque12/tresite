@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Check, XCircle, Loader2, ArrowLeft } from "lucide-react";
 import confetti from "canvas-confetti";
+import { capturePostHogEvent } from "@/lib/posthog";
 
 const tierPrices: Record<string, number> = {
   platinum: 250,
@@ -31,6 +32,8 @@ function SuccessContent() {
   const [logoUploaded, setLogoUploaded] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState<"loading" | "succeeded" | "failed">("loading");
+  const completedCaptured = useRef(false);
+  const analyticsTier = tier in tierPrices ? tier : "friend";
 
   const showLogoUpload = tier === "platinum" || tier === "gold";
 
@@ -80,6 +83,15 @@ function SuccessContent() {
 
     verifyPayment();
   }, [paymentIntent, redirectStatus]);
+
+  useEffect(() => {
+    if (paymentStatus !== "succeeded" || completedCaptured.current) return;
+    completedCaptured.current = true;
+    capturePostHogEvent("sponsor_checkout_completed", {
+      tier: analyticsTier,
+      method: "card",
+    });
+  }, [analyticsTier, paymentStatus]);
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

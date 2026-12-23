@@ -41,12 +41,13 @@ export default function PrivacyPage() {
 
         <section className="mt-10 space-y-4">
           <h2 className="font-display text-2xl tracking-wide text-white">
-            Inputs and text are masked
+            Form inputs stay masked
           </h2>
           <p className="text-[15px] leading-relaxed text-gray-400 md:text-base">
-            All form inputs and on-page text are masked in session replays. We
-            do not send personal details such as name, email, phone, date of
-            birth, address, or message text as analytics properties.
+            Form inputs stay masked in session replays, and public page text is
+            recorded. We do not send personal details such as name, email,
+            phone, date of birth, address, or message text as analytics
+            properties.
           </p>
         </section>
 
