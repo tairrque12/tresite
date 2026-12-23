@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import Image from "next/image";
+import { captureBookCta, captureWaitlistCta } from "@/lib/posthog";
 
 export function Footer() {
   return (
@@ -29,14 +32,20 @@ export function Footer() {
             <Link href="/#drill">Timing drill</Link>
             <Link href="/gallery">Gallery</Link>
             <Link href="/sponsors">Sponsors</Link>
-            <Link href="/book">Book</Link>
+            <Link href="/book" onClick={() => captureBookCta("footer")}>
+              Book
+            </Link>
             <Link href="/privacy">Privacy</Link>
           </div>
 
           <div className="foot-col">
             <h2>Next Summit</h2>
-            <Link href="/#waitlist">Join Waitlist</Link>
-            <Link href="/book">Book a Consultation</Link>
+            <Link href="/#waitlist" onClick={() => captureWaitlistCta("footer")}>
+              Join Waitlist
+            </Link>
+            <Link href="/book" onClick={() => captureBookCta("footer")}>
+              Book a Consultation
+            </Link>
             <Link href="/sponsors#partner">Partner for Next Summit</Link>
           </div>
 

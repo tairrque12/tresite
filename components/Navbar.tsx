@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { captureBookCta, captureWaitlistCta } from "@/lib/posthog";
 
 const NAV_LINKS = [
   { href: "/#about", label: "About", match: "about" },
@@ -57,6 +58,9 @@ export function Navbar() {
               key={link.href}
               href={link.href}
               aria-current={isActive(pathname, link.match) ? "page" : undefined}
+              onClick={() => {
+                if (link.match === "book") captureBookCta("nav");
+              }}
             >
               {link.label}
             </Link>
@@ -68,6 +72,7 @@ export function Navbar() {
           <Link
             href="/#waitlist"
             className="ss-btn ss-btn-primary ss-btn-sm nav-cta-desktop hidden md:inline-flex"
+            onClick={() => captureWaitlistCta("nav")}
           >
             Join Waitlist
           </Link>
@@ -100,7 +105,10 @@ export function Navbar() {
             className="drawer-link"
             data-testid={`mobile-${link.match}`}
             aria-current={isActive(pathname, link.match) ? "page" : undefined}
-            onClick={() => setIsMenuOpen(false)}
+            onClick={() => {
+              setIsMenuOpen(false);
+              if (link.match === "book") captureBookCta("mobile_menu");
+            }}
           >
             {link.label}
           </Link>
@@ -108,7 +116,10 @@ export function Navbar() {
         <Link
           href="/#waitlist"
           className="ss-btn ss-btn-primary"
-          onClick={() => setIsMenuOpen(false)}
+          onClick={() => {
+            setIsMenuOpen(false);
+            captureWaitlistCta("mobile_menu");
+          }}
         >
           Join Waitlist
         </Link>

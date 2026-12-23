@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { capturePostHogEvent } from "@/lib/posthog";
 
 const LEVELS = [
   { id: "platinum", label: "Platinum", price: 250, logo: true, spot: "shirt", where: "Your logo on the back of the official camp shirt, plus banner, signage, and marketing." },
@@ -14,6 +15,13 @@ export function SponsorMockup() {
   const [level, setLevel] = useState<(typeof LEVELS)[number]>(LEVELS[0]);
   const [name, setName] = useState("");
   const [logo, setLogo] = useState<string | null>(null);
+  const used = useRef(false);
+
+  const markUsed = () => {
+    if (used.current) return;
+    used.current = true;
+    capturePostHogEvent("sponsor_mockup_used");
+  };
 
   useEffect(() => () => {
     if (logo) URL.revokeObjectURL(logo);
@@ -86,7 +94,10 @@ export function SponsorMockup() {
                 type="radio"
                 name="mock-level"
                 checked={level.id === item.id}
-                onChange={() => setLevel(item)}
+                onChange={() => {
+                  markUsed();
+                  setLevel(item);
+                }}
               />
               <span>{item.label}</span>
             </label>
@@ -99,7 +110,10 @@ export function SponsorMockup() {
             maxLength={28}
             autoComplete="off"
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              markUsed();
+              setName(event.target.value);
+            }}
           />
         </div>
         {level.logo ? (
@@ -109,14 +123,26 @@ export function SponsorMockup() {
               accept="image/*"
               onChange={(event) => {
                 const file = event.target.files?.[0];
-                if (file) setLogo(URL.createObjectURL(file));
+                if (file) {
+                  markUsed();
+                  setLogo(URL.createObjectURL(file));
+                }
               }}
             />
             <span>{logo ? "Try a different logo" : "Try it with your logo"}</span>
           </label>
         ) : null}
         <p>{level.where}</p>
-        <a className="ss-btn ss-btn-dark" href={`/sponsors/checkout?tier=${level.id}`}>
+        <a
+          className="ss-btn ss-btn-dark"
+          href={`/sponsors/checkout?tier=${level.id}`}
+          onClick={() =>
+            capturePostHogEvent("sponsor_tier_clicked", {
+              tier: level.id,
+              source: "mockup",
+            })
+          }
+        >
           Sponsor for ${level.price}
         </a>
         <p className="ss-form-note">

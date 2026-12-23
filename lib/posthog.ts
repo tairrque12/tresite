@@ -710,9 +710,12 @@ export function initPostHog(
     capture_heatmaps: true,
     capture_exceptions: true,
     session_recording: {
+      // Public page text, athlete photos, the camp card, and the sponsor
+      // mock-up stay visible. Typed values inside inputs stay masked.
       maskAllInputs: true,
-      maskAllText: true,
-      maskTextSelector: "*",
+      captureCanvas: {
+        recordCanvas: true,
+      },
     },
     before_send: filterPostHogBeforeSend,
     loaded: (client: PostHogClient) => {
@@ -736,6 +739,65 @@ export function initPostHog(
   posthog.register({ app: POSTHOG_APP_PROPERTY });
   window.__storysummitPostHogInitialized = true;
   return true;
+}
+
+export const WAITLIST_PLACEMENTS = [
+  "nav",
+  "mobile_menu",
+  "hero",
+  "gallery",
+  "footer",
+  "mobile_cta",
+  "drill",
+] as const;
+
+export type WaitlistPlacement = (typeof WAITLIST_PLACEMENTS)[number];
+
+export const BOOK_PLACEMENTS = [
+  "nav",
+  "mobile_menu",
+  "footer",
+  "consult",
+] as const;
+
+export type BookPlacement = (typeof BOOK_PLACEMENTS)[number];
+
+const WAITLIST_PLACEMENT_STORAGE_KEY = "storysummit_waitlist_placement";
+
+function isWaitlistPlacement(value: string | null): value is WaitlistPlacement {
+  return (
+    value !== null &&
+    (WAITLIST_PLACEMENTS as readonly string[]).includes(value)
+  );
+}
+
+/** Remember the last waitlist CTA so a later signup can record that source. */
+export function rememberWaitlistPlacement(placement: WaitlistPlacement): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(WAITLIST_PLACEMENT_STORAGE_KEY, placement);
+  } catch {
+    // Private mode / blocked storage should not break the waitlist flow.
+  }
+}
+
+export function readWaitlistPlacement(): WaitlistPlacement | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const value = window.sessionStorage.getItem(WAITLIST_PLACEMENT_STORAGE_KEY);
+    return isWaitlistPlacement(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function captureWaitlistCta(placement: WaitlistPlacement): void {
+  rememberWaitlistPlacement(placement);
+  capturePostHogEvent("waitlist_cta_clicked", { placement });
+}
+
+export function captureBookCta(placement: BookPlacement): void {
+  capturePostHogEvent("book_cta_clicked", { placement });
 }
 
 export function capturePostHogEvent(

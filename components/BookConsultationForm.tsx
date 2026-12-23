@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { capturePostHogEvent } from "@/lib/posthog";
 
@@ -130,11 +130,14 @@ export function BookConsultationForm() {
   const [status, setStatus] = useState<FormStatus>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [summary, setSummary] = useState<SubmittedSummary | null>(null);
+  const started = useRef(false);
 
-  useEffect(() => {
-    // Flow start — zero PII.
+  const markStarted = () => {
+    if (started.current) return;
+    started.current = true;
+    // Flow start on first interaction — zero PII.
     capturePostHogEvent("consultation_started");
-  }, []);
+  };
 
   const validate = () => {
     const next: typeof errors = {};
@@ -152,6 +155,7 @@ export function BookConsultationForm() {
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage(null);
+    markStarted();
 
     if (!validate()) {
       setStatus("idle");
@@ -186,7 +190,11 @@ export function BookConsultationForm() {
       }
 
       // Zero-PII conversion: no email/name/phone/goal text.
-      capturePostHogEvent("consultation_booked");
+      capturePostHogEvent("consultation_booked", {
+        role,
+        focus,
+        ...(format ? { format } : {}),
+      });
       setSummary({
         name: name.trim(),
         email: email.trim(),
@@ -256,6 +264,8 @@ export function BookConsultationForm() {
       className="book-form"
       aria-label="Consultation request"
       onSubmit={onSubmit}
+      onFocusCapture={markStarted}
+      onChangeCapture={markStarted}
       noValidate
       data-testid="book-form"
     >

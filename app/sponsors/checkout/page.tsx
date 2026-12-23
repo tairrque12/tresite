@@ -252,6 +252,7 @@ function CheckoutContent() {
     setClientSecret(null);
     setFormData(null);
     setShowPaymentForm(false);
+    capturePostHogEvent("sponsor_payment_method_selected", { method: "card" });
   };
 
   const handleCashSelection = () => {
@@ -259,6 +260,9 @@ function CheckoutContent() {
     setClientSecret(null);
     setFormData(null);
     setShowPaymentForm(false);
+    capturePostHogEvent("sponsor_payment_method_selected", {
+      method: "in_person",
+    });
   };
 
   const [paymentError, setPaymentError] = useState<string | null>(null);
@@ -296,7 +300,7 @@ function CheckoutContent() {
     } else if (paymentMethod === "cash") {
       // Send notification to Clifford for cash payment
       try {
-        await fetch("/api/sponsor-notification", {
+        const response = await fetch("/api/sponsor-notification", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -305,6 +309,12 @@ function CheckoutContent() {
             ...data,
           }),
         });
+        if (response.ok) {
+          capturePostHogEvent("sponsor_checkout_completed", {
+            tier: analyticsTier,
+            method: "in_person",
+          });
+        }
       } catch (err) {
         console.error("Failed to send notification:", err);
       }

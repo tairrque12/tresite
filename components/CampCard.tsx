@@ -71,8 +71,15 @@ function paint(canvas: HTMLCanvasElement, card: Card, shield: HTMLImageElement |
 export function CampCard() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const shield = useRef<HTMLImageElement | null>(null);
+  const started = useRef(false);
   const [card, setCard] = useState<Card>({ name: "", number: "", position: "QB" });
   const [note, setNote] = useState("");
+
+  const markStarted = () => {
+    if (started.current) return;
+    started.current = true;
+    capturePostHogEvent("camp_card_started");
+  };
 
   const repaint = useCallback(() => {
     if (canvasRef.current) paint(canvasRef.current, card, shield.current);
@@ -138,7 +145,10 @@ export function CampCard() {
               autoComplete="off"
               maxLength={16}
               value={card.name}
-              onChange={(event) => setCard({ ...card, name: event.target.value })}
+              onChange={(event) => {
+                markStarted();
+                setCard({ ...card, name: event.target.value });
+              }}
             />
           </div>
           <div className="ss-field">
@@ -149,9 +159,10 @@ export function CampCard() {
               inputMode="numeric"
               maxLength={2}
               value={card.number}
-              onChange={(event) =>
-                setCard({ ...card, number: event.target.value.replace(/\D/g, "") })
-              }
+              onChange={(event) => {
+                markStarted();
+                setCard({ ...card, number: event.target.value.replace(/\D/g, "") });
+              }}
             />
           </div>
         </div>
@@ -162,7 +173,10 @@ export function CampCard() {
                 type="radio"
                 name="cc-position"
                 checked={card.position === position}
-                onChange={() => setCard({ ...card, position })}
+                onChange={() => {
+                  markStarted();
+                  setCard({ ...card, position });
+                }}
               />
               <span>{position === "QB" ? "Quarterback" : "Receiver"}</span>
             </label>

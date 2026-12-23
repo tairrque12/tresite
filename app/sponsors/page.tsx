@@ -1,7 +1,10 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import { SponsorMockup } from "@/components/SponsorMockup";
 import { SponsorInquiryForm } from "@/components/SponsorInquiryForm";
+import { capturePostHogEvent } from "@/lib/posthog";
 
 type SponsorTier = {
   id: string;
@@ -135,6 +138,12 @@ export default function SponsorsPage() {
                 href="/sponsors/checkout?tier=platinum"
                 data-testid="cta-platinum"
                 className="ss-btn"
+                onClick={() =>
+                  capturePostHogEvent("sponsor_tier_clicked", {
+                    tier: "platinum",
+                    source: "tiers",
+                  })
+                }
               >
                 Become a Platinum Sponsor
               </Link>
@@ -163,6 +172,12 @@ export default function SponsorsPage() {
                   href={`/sponsors/checkout?tier=${tier.id}`}
                   data-testid={`cta-${tier.id}`}
                   className="ss-btn ss-btn-dark"
+                  onClick={() =>
+                    capturePostHogEvent("sponsor_tier_clicked", {
+                      tier: tier.id,
+                      source: "tiers",
+                    })
+                  }
                 >
                   Become a {tier.name} Sponsor
                 </Link>
