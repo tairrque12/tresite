@@ -1,63 +1,36 @@
 import Link from "next/link";
 
-const focuses = [
-  {
-    title: "QB Development",
-    detail: "Mechanics, footwork, reads, and decision-making",
-  },
-  {
-    title: "WR Training",
-    detail: "Route running, releases, catching, and separation",
-  },
-  {
-    title: "Leadership & Life",
-    detail:
-      "Character, faith, and how to carry yourself on and off the field",
-  },
-  {
-    title: "Formats",
-    detail:
-      "In-person in the Lanett, AL area · Virtual Zoom film review · Travel to your location",
-  },
+const formats = [
+  { title: "In person", detail: "On the field in the Lanett, AL area." },
+  { title: "On Zoom", detail: "Virtual film review and mechanics, from anywhere." },
+  { title: "At your place", detail: "Clifford travels to your team, school, or city." },
 ];
 
 export function ConsultBand() {
   return (
-    <section
-      className="ss-section ss-section-obs home-consult"
-      id="book"
-      aria-labelledby="consult-heading"
-    >
-      <div className="ss-wrap home-consult-grid">
+    <section className="ss-section consult" id="book" aria-labelledby="consult-heading">
+      <div className="ss-wrap consult-grid">
         <div>
-          <p className="ss-eyebrow">Year-round training</p>
           <h2 id="consult-heading" className="ss-display">
-            Book a 1-on-1
-            <br />
-            consultation
+            Don’t wait for camp
           </h2>
           <p className="ss-lead">
-            Whether you&apos;re an individual athlete, a team, or a school
-            looking to bring elite QB and WR training to your program —
-            Clifford Story, III is available year-round.
+            Clifford trains athletes, teams, and schools all year. Tell him
+            what you’re working on and he’ll respond within 24 hours to set it
+            up and talk pricing.
           </p>
-          <Link className="ss-btn ss-btn-primary" href="/book">
-            Book a Consultation →
+          <Link className="ss-btn ss-btn-dark" href="/book">
+            Book a 1-on-1
           </Link>
-          <p className="note">
-            Clifford Story, III will respond within 24 hours to confirm your
-            session and discuss pricing.
-          </p>
         </div>
-
-        <div className="home-formats" aria-label="Consultation focus areas">
-          {focuses.map((item) => (
-            <div key={item.title}>
-              <b>{item.title}</b>
-              <span>{item.detail}</span>
+        <dl className="consult-formats">
+          {formats.map((format) => (
+            <div key={format.title}>
+              <dt>{format.title}</dt>
+              <dd>{format.detail}</dd>
             </div>
           ))}
-        </div>
+        </dl>
       </div>
     </section>
   );

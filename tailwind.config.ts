@@ -31,10 +31,9 @@ const config: Config = {
         },
       },
       fontFamily: {
-        display: ["var(--font-bebas-neue)", "Impact", "Arial Narrow", "sans-serif"],
+        display: ["var(--font-teko)", "Impact", "Arial Narrow", "sans-serif"],
         body: [
-          "var(--font-plus-jakarta)",
-          "Inter",
+          "var(--font-archivo)",
           "system-ui",
           "-apple-system",
           "Segoe UI",

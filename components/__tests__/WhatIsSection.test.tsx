@@ -24,12 +24,9 @@ describe("WhatIsSection", () => {
     expect(screen.getAllByTestId("track-card")).toHaveLength(4);
   });
 
-  it("renders numbered Bebas numerals 01–04", () => {
+  it("gives every pillar a labelled diagram", () => {
     render(<WhatIsSection />);
-    expect(screen.getByText("01")).toBeInTheDocument();
-    expect(screen.getByText("02")).toBeInTheDocument();
-    expect(screen.getByText("03")).toBeInTheDocument();
-    expect(screen.getByText("04")).toBeInTheDocument();
+    expect(screen.getAllByRole("img", { name: /^diagram:/i })).toHaveLength(4);
   });
 
   it("renders intro paragraph about the summit", () => {

@@ -1,56 +1,45 @@
 import Image from "next/image";
 
-const stats = [
-  { value: "4x", label: "Lanett HS Records" },
-  { value: "D1", label: "Level of Training" },
-  { value: "QB + WR", label: "Positions Coached" },
-  { value: "Life", label: "Mentor Relationship" },
+const facts = [
+  { term: "At Lanett High", detail: "4x school record holder" },
+  { term: "College", detail: "Tuskegee University, Construction Science & Management" },
+  { term: "Day job", detail: "Project engineer in Atlanta, GA" },
+  { term: "Coaches", detail: "Quarterbacks and wide receivers, year-round" },
 ];
 
 export function AboutSection() {
   return (
-    <section
-      className="ss-section ss-section-char"
-      id="founder"
-      aria-labelledby="founder-heading"
-    >
-      <div className="ss-wrap">
-        <div className="home-founder">
-          <figure>
-            <Image
-              src="/images/web-tre-by-himself-.jpg"
-              alt="Clifford Story, III on the field"
-              width={900}
-              height={1125}
-              sizes="(max-width: 900px) 100vw, 40vw"
-              className="ss-photo-img"
-            />
-          </figure>
+    <section className="founder" id="founder" aria-labelledby="founder-heading">
+      <div className="ss-wrap founder-grid">
+        <div className="founder-photo">
+          <Image
+            src="/images/cut-founder.webp"
+            alt="Clifford Story, III on the field holding a football"
+            width={831}
+            height={1968}
+            sizes="(max-width: 899px) 60vw, 420px"
+          />
+        </div>
 
-          <div>
-            <p className="ss-eyebrow" id="founder-heading">
-              Founder · Clifford Story, III
-            </p>
-            <blockquote data-testid="quote">
-              “I take pride in being someone these kids can reach out to — not
-              only as an example, but as a resource they can have for the rest
-              of their lives.”
-            </blockquote>
-            <cite>— Clifford Story, III, Founder</cite>
-            <p className="bio">
-              Tuskegee University · Construction Science &amp; Management ·
-              Project Engineer, Atlanta, GA · Lanett HS Records Holder. “I do it
-              because people did it for me.”
-            </p>
-            <div className="home-creds">
-              {stats.map((stat) => (
-                <div key={stat.label} data-testid="stat-card">
-                  <b>{stat.value}</b>
-                  <span>{stat.label}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+        <div className="founder-copy">
+          <blockquote data-testid="quote">
+            “I take pride in being someone these kids can reach out to, not
+            only as an example, but as a resource they can have for the rest
+            of their lives.”
+          </blockquote>
+          <h2 id="founder-heading">Clifford Story, III, Founder</h2>
+          <p className="founder-why">
+            Ask him why he runs a camp and the answer is short: “I do it
+            because people did it for me.”
+          </p>
+          <dl className="founder-facts">
+            {facts.map((fact) => (
+              <div key={fact.term} data-testid="founder-fact">
+                <dt>{fact.term}</dt>
+                <dd>{fact.detail}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </div>
     </section>

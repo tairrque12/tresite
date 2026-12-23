@@ -1,55 +1,42 @@
 import Link from "next/link";
 
 const tiers = [
-  { price: "$250", name: "Platinum", featured: true },
-  { price: "$150", name: "Gold" },
-  { price: "$100", name: "Silver" },
-  { price: "$50", name: "Bronze" },
-  { price: "$25", name: "Friend" },
+  { price: "$250", name: "Platinum", gets: "Logo on the camp shirt" },
+  { price: "$150", name: "Gold", gets: "Logo on event signage" },
+  { price: "$100", name: "Silver", gets: "Name on event signage" },
+  { price: "$50", name: "Bronze", gets: "Name on the sponsor board" },
+  { price: "$25", name: "Friend", gets: "Name on the sponsor board" },
 ];
 
 export function SponsorPreview() {
   return (
-    <section
-      className="ss-section ss-section-char"
-      id="sponsors"
-      aria-labelledby="sponsors-heading"
-    >
-      <div className="ss-wrap home-sp-prev">
+    <section className="ss-section sponsor-prev" id="sponsors" aria-labelledby="sponsors-heading">
+      <div className="ss-wrap sponsor-prev-grid">
         <div>
-          <p className="ss-eyebrow">Sponsor the Next Summit</p>
           <h2 id="sponsors-heading" className="ss-display">
-            Invest in the
-            <br />
-            next generation
+            Put your name behind these kids
           </h2>
           <p className="ss-lead">
-            Your sponsorship puts your brand in front of athletes, families, and
-            community members while directly funding youth development in
-            Lanett, AL.
+            Sponsors directly fund youth development in Lanett. Sweet Feet
+            Academy is already in.
           </p>
-          <div className="actions">
-            <Link className="ss-btn ss-btn-primary" href="/sponsors">
-              See Sponsorship Levels →
-            </Link>
-          </div>
+          <Link className="ss-btn" href="/sponsors">
+            See Sponsorship Levels
+          </Link>
         </div>
-
-        <div className="home-tier-strip" aria-label="Sponsorship levels">
+        <ul className="sponsor-rows" aria-label="Sponsorship levels">
           {tiers.map((tier) => (
-            <div
-              key={tier.name}
-              className={tier.featured ? "tier-platinum" : undefined}
-            >
-              <b>{tier.price}</b>
-              <span>{tier.name}</span>
-            </div>
+            <li key={tier.name}>
+              <Link href={`/sponsors#${tier.name.toLowerCase()}`}>
+                <b>{tier.price}</b>
+                <span>
+                  <strong>{tier.name}</strong>
+                  <small>{tier.gets}</small>
+                </span>
+              </Link>
+            </li>
           ))}
-          <div className="partner-cell">
-            <small>Current partner</small>
-            <strong>Sweet Feet Academy</strong>
-          </div>
-        </div>
+        </ul>
       </div>
     </section>
   );

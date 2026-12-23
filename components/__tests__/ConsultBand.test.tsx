@@ -6,23 +6,18 @@ describe("ConsultBand", () => {
   it("renders the consultation band with /book CTA", () => {
     render(<ConsultBand />);
     expect(
-      screen.getByRole("heading", { name: /book a 1-on-1.*consultation/i })
+      screen.getByRole("heading", { name: /don.t wait for camp/i })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /book a consultation/i })
+      screen.getByRole("link", { name: /book a 1-on-1/i })
     ).toHaveAttribute("href", "/book");
   });
 
-  it("renders the four focus items including Formats", () => {
+  it("lists the three ways to train", () => {
     render(<ConsultBand />);
-    expect(screen.getByText(/qb development/i)).toBeInTheDocument();
-    expect(screen.getByText(/^wr training$/i)).toBeInTheDocument();
-    expect(screen.getByText(/leadership & life/i)).toBeInTheDocument();
-    expect(screen.getByText(/^formats$/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        /in-person in the lanett, al area · virtual zoom film review · travel to your location/i
-      )
-    ).toBeInTheDocument();
+    expect(screen.getByText("In person")).toBeInTheDocument();
+    expect(screen.getByText("On Zoom")).toBeInTheDocument();
+    expect(screen.getByText("At your place")).toBeInTheDocument();
+    expect(screen.getByText(/within 24 hours/i)).toBeInTheDocument();
   });
 });

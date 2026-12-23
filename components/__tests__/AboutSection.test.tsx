@@ -6,7 +6,7 @@ describe("AboutSection", () => {
   it("renders the founder spotlight section", () => {
     render(<AboutSection />);
     expect(document.getElementById("founder")).toBeInTheDocument();
-    expect(screen.getByText(/founder · clifford story, iii/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /clifford story, iii, founder/i })).toBeInTheDocument();
   });
 
   it('renders primary photo with alt containing Clifford Story, III', () => {
@@ -29,13 +29,9 @@ describe("AboutSection", () => {
     expect(screen.getByText(/project engineer/i)).toBeInTheDocument();
   });
 
-  it('renders exactly 4 stat elements (data-testid="stat-card")', () => {
+  it("lists four founder facts, including the Lanett records", () => {
     render(<AboutSection />);
-    const statCards = screen.getAllByTestId("stat-card");
-    expect(statCards).toHaveLength(4);
-    expect(screen.getByText("4x")).toBeInTheDocument();
-    expect(screen.getByText("D1")).toBeInTheDocument();
-    expect(screen.getByText("QB + WR")).toBeInTheDocument();
-    expect(screen.getByText("Life")).toBeInTheDocument();
+    expect(screen.getAllByTestId("founder-fact")).toHaveLength(4);
+    expect(screen.getByText(/4x school record holder/i)).toBeInTheDocument();
   });
 });

@@ -10,8 +10,8 @@ export function Footer() {
             <Image
               src="/images/logo-trim.png"
               alt="Story's Signal Caller Summit logo"
-              width={52}
-              height={54}
+              width={120}
+              height={125}
             />
             <div>
               <b>
@@ -19,13 +19,14 @@ export function Footer() {
                 <br />
                 Caller Summit
               </b>
-              <span>Quarterbacks &amp; wide receivers · Lanett, AL</span>
+              <span>Quarterbacks &amp; wide receivers</span>
             </div>
           </div>
 
           <div className="foot-col">
             <h2>Explore</h2>
             <Link href="/#about">About</Link>
+            <Link href="/#drill">Timing drill</Link>
             <Link href="/gallery">Gallery</Link>
             <Link href="/sponsors">Sponsors</Link>
             <Link href="/book">Book</Link>
