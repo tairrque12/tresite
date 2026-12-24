@@ -26,9 +26,6 @@ export const metadata: Metadata = {
   },
   description:
     "A one-day camp for quarterbacks and wide receivers in Lanett, Alabama. The waitlist for the next Summit is open.",
-  alternates: {
-    canonical: "/",
-  },
   icons: {
     icon: "/favicon.ico",
     apple: "/apple-touch-icon.png",

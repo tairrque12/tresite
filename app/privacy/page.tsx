@@ -5,6 +5,9 @@ export const metadata: Metadata = {
   title: "Privacy",
   description:
     "How Story's Signal Caller Summit uses aggregate analytics on public pages, and how youth and payment data stay protected.",
+  alternates: {
+    canonical: "/privacy",
+  },
 };
 
 export default function PrivacyPage() {
