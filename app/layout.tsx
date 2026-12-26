@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Archivo, Teko } from "next/font/google";
 import { PostHogAnalytics } from "@/components/PostHogAnalytics";
 import { SiteChrome } from "@/components/SiteChrome";
+import { StructuredData } from "@/components/StructuredData";
 import "./globals.css";
 
 // Teko Bold is the closest open match to the lettering in the Summit shield.
@@ -69,6 +70,9 @@ export default function RootLayout({
       lang="en"
       className={`${teko.variable} ${archivo.variable}`}
     >
+      <head>
+        <StructuredData />
+      </head>
       <body className="antialiased">
         <SiteChrome>{children}</SiteChrome>
         <PostHogAnalytics />
