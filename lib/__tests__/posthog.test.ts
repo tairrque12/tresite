@@ -159,7 +159,12 @@ describe("posthog helpers", () => {
       capture_heatmaps: true,
       capture_exceptions: true,
       session_recording: {
-        maskAllInputs: true,
+        maskAllText: false,
+        maskAllInputs: false,
+        maskTextSelector: null,
+        maskInputOptions: {
+          password: true,
+        },
         captureCanvas: {
           recordCanvas: true,
         },
@@ -170,9 +175,10 @@ describe("posthog helpers", () => {
     expect(typeof queuedInit[1].before_send).toBe("function");
     expect(typeof queuedInit[1].loaded).toBe("function");
     const recording = queuedInit[1].session_recording as Record<string, unknown>;
-    expect(recording.maskAllInputs).toBe(true);
-    expect(recording).not.toHaveProperty("maskAllText");
-    expect(recording).not.toHaveProperty("maskTextSelector");
+    expect(recording.maskAllText).toBe(false);
+    expect(recording.maskAllInputs).toBe(false);
+    expect(recording.maskTextSelector).toBeNull();
+    expect(recording.maskInputOptions).toEqual({ password: true });
     expect(recording).not.toHaveProperty("maskTextFn");
     expect(JSON.stringify(recording)).not.toContain("card-maker");
     expect(JSON.stringify(recording)).not.toContain(".mock");
@@ -596,7 +602,12 @@ describe("posthog helpers", () => {
     expect(stub.calls.startSessionRecording).toBeGreaterThanOrEqual(1);
     expect(stub.posthog.register).toHaveBeenCalledWith({ app: "storysummit" });
     expect(stub.posthog.__initConfig?.session_recording).toEqual({
-      maskAllInputs: true,
+      maskAllText: false,
+      maskAllInputs: false,
+      maskTextSelector: null,
+      maskInputOptions: {
+        password: true,
+      },
       captureCanvas: {
         recordCanvas: true,
       },
