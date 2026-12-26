@@ -710,9 +710,14 @@ export function initPostHog(
     capture_heatmaps: true,
     capture_exceptions: true,
     session_recording: {
-      // Public page text, athlete photos, the camp card, and the sponsor
-      // mock-up stay visible. Typed values inside inputs stay masked.
-      maskAllInputs: true,
+      // Owner request: record the public site and interactions unmasked.
+      // Password fields stay masked. /admin/* remains excluded from replay.
+      maskAllText: false,
+      maskAllInputs: false,
+      maskTextSelector: null,
+      maskInputOptions: {
+        password: true,
+      },
       captureCanvas: {
         recordCanvas: true,
       },
