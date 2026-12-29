@@ -4,6 +4,10 @@ import SessionProvider from "@/components/SessionProvider";
 export const metadata: Metadata = {
   title: "Admin Portal | Signal Caller Summit",
   description: "Admin dashboard for Story's Signal Caller Summit",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default function AdminLayout({
